@@ -12,7 +12,7 @@ function ResultScreen({ result, store, offline = false, onNext, onMain }) {
           {report.won ? '성공' : '실패'}
         </div>
         <div style={{ fontSize: 15, color: 'var(--ink-soft)', fontVariantNumeric: 'tabular-nums' }}>
-          {report.won ? `승객 ${MS_num(report.people)}명을 모두 태웠습니다` : `대기 칸이 넘쳤습니다. 승객 ${MS_num(report.left)}명이 남았습니다.`}
+          {report.won ? `학생 ${MS_num(report.people)}명을 모두 태웠습니다` : `대기 칸이 넘쳤습니다. 학생 ${MS_num(report.left)}명이 남았습니다.`}
         </div>
       </div>
       <div data-result="coins" style={{ ...RS_CARD, padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 8 }}>

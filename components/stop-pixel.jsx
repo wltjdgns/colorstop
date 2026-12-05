@@ -1,81 +1,179 @@
-// Pixel-art renderer: every sprite is a small character matrix painted once per colour into an offscreen
-// canvas; each frame only blits them at an integer scale. Colours come from CSS variables (tokens.css).
+// Pixel-art renderer for the magic-school courtyard at dusk: every sprite is a small character matrix painted once per
+// colour into an offscreen canvas; each frame only blits them at an integer scale. Colours come from CSS variables.
 
-// ---- sprite matrices ('.' = transparent) ----
-const SP_BASE = [
-  '............',
-  '............',
-  '............',
-  '...oooooo...',
-  '..orrrrrro..',
-  '.orrrrrrrro.',
-  '.orrssssrro.',
-  '.ossessesso.',
-  '.ossessesso.',
-  '.osbssssbso.',
-  '..osssssso..',
-  '..occwwcco..',
-  '.ocCccccCco.',
-  '.osccccccso.',
-  '..oppooppo..',
-  '..ooo..ooo..',
+// ---- students, 14 x 18: front, back and side (facing left; right is the mirror) ----
+const SP_FRONT = [
+  '..............',
+  '..............',
+  '..............',
+  '..............',
+  '....oooooo....',
+  '...ohhhhhho...',
+  '..ohhhhhhhho..',
+  '..ohhsssshho..',
+  '..ohsessesho..',
+  '..ohsessesho..',
+  '..osbsmmsbso..',
+  '...osssssso...',
+  '..occcccccco..',
+  '.orRRRccCCRRo.',
+  '.orRRRccCCRRo.',
+  '.osRRRccRRRso.',
+  '.occcccccccco.',
+  '..offo..offo..',
 ];
-const SP_LEGS = [
-  ['..oppo.oo...', '..ooo.......'],
-  ['...oo.oppo..', '.......ooo..'],
+const SP_BACK = [
+  '..............',
+  '..............',
+  '..............',
+  '..............',
+  '....oooooo....',
+  '...ohhhhhho...',
+  '..ohhhhhhhho..',
+  '..ohhhhhhhho..',
+  '..ohhhhhhhho..',
+  '..ohhhhhhhho..',
+  '..ohHhhhhHho..',
+  '...ohhhhhho...',
+  '..occcccccco..',
+  '.orRCCRRRRRRo.',
+  '.orRCCRRRRRRo.',
+  '.osRRRRRRRRso.',
+  '.occcccccccco.',
+  '..offo..offo..',
 ];
+const SP_SIDE = [
+  '..............',
+  '..............',
+  '..............',
+  '..............',
+  '....oooooo....',
+  '...ohhhhhho...',
+  '..ohhhhhhhho..',
+  '..ossshhhhho..',
+  '..osesshhhho..',
+  '..osesshhhho..',
+  '..osbsshhhho..',
+  '...ossshhho...',
+  '...occcccco...',
+  '...ocRRRRCo...',
+  '...ocRRRRCo...',
+  '...ocRsRRRo...',
+  '...occcccco...',
+  '...offoffo....',
+];
+const SP_FEET = { front: ['..offo...oo...', '...oo...offo..'], side: ['..offo.offo...', '....offffo....'] };
 const SP_HOP = [
-  'sosbsmmsbsos',
-  'c.osssssso.c',
-  '.coccwwccoc.',
-  '..occcccco..',
-  '..oCccccCo..',
-  '..oppooppo..',
-  '...oo..oo...',
+  's.occcccccco.s',
+  'coRRRRccCCRRoc',
+  '.orRRRccCCRRo.',
+  '.oRRRRccRRRRo.',
+  '.occcccccccco.',
+  '...oo....oo...',
 ];
-// Head wear per colour, so colours differ by shape too: party cone, ribbon bow, bobble hat, top hat, bunny ears, crown.
-const SP_HATS = [
+// What each colour wears, so colours differ by outline too. rows overlay the head from row y; back defaults to the
+// mirrored front, side to the front; icon = overlay rows shown on the carriage plaque.
+const SP_HOOD_TOP = ['......y.......', '.....yYy......', '......y.......', '......oo......', '....ooRRoo....', '...orRRRRRo...', '..orRRRRRRRo..'];
+const SP_GEAR = [
   null,
-  { y: 0, rows: ['.....oo.....', '....oLHo....', '....oLKo....', '...oLHHKo...', '..owHwHwKo..'] },
-  { y: 1, rows: ['.ooo....ooo.', 'oLHHo..oHHKo', 'oLHHHooHHHKo', '.oKKoHHoKKo.', '..oo....oo..'] },
-  { y: 0, rows: ['....oooo....', '...owwwwo...', '..ooHHHHoo..', '.oLHHHHHHKo.', '.owHwHwHwHo.'] },
-  { y: 0, rows: ['...oooooo...', '...oLHHKo...', '...oLHHKo...', '...owwwwo...', '.ooKKKKKKoo.'] },
-  { y: 0, rows: ['..oo....oo..', '.oLHo..oLHo.', '.oLHo..oLHo.', '..oHoooooHo.', '..oKKKKKKo..'] },
-  { y: 1, rows: ['..o..oo..o..', '..oHoHHoHo..', '..oHHwwHHo..', '..oKKKKKKo..'] },
+  { y: 0, icon: [0, 6], rows: ['.........oo...', '........oRRo..', '.......oRRo...', '.....orRRo....', '....orRRRo....', '...occcccco...', '.oRRRRRRRRRRo.', '..oooooooooo..'] },
+  { y: 2, icon: [0, 6], rows: ['....oooooo....', '...orRRRRRo...', '...occcccco...', '.oorRRRRRRRoo.', 'orRRRRRRRRRRRo', 'oRooooooooooRo', 'oo..........oo'] },
+  {
+    y: 0, icon: [0, 6],
+    rows: SP_HOOD_TOP.concat(['.oRRccccccRRo.', '.oRc......cRo.', '.oRc......cRo.', '.oRc......cRo.', 'oRRo......oRRo']),
+    back: SP_HOOD_TOP.concat(['.oRRRRRRRRRRo.', '.oRRRRRRRRRRo.', '.oRRRRRRRRRRo.', '.oRRRRRRRRRRo.', 'oRRccccccccRRo']),
+    side: SP_HOOD_TOP.concat(['..occRRRRRRo..', '..oc...RRRRRo.', '..oc...RRRRRo.', '..oc...RRRRRo.', '...o..oRRRRRRo']),
+  },
+  { y: 0, icon: [0, 6], rows: ['.oo...........', 'oLco..........', 'oLco..........', '.oLcooooooo...', '..ocrRRRRRRo..', '.orRRRRRRRRRo.', '..occcccccco..'] },
+  {
+    y: 0, icon: [0, 5],
+    rows: ['...oo....oo...', '...oOooooOo...', '...oWWOOWWo...', '...oWkOOkWo...', '...oOOyyOOo...', '...ooOOOOoo...', '..occcccccco..'],
+    back: ['...oo....oo...', '...oOooooOo...', '...oOOOOOOo...', '...oOOOOOOo...', '...oOOOOOOo...', '...ooOOOOoo...', '..occcccccco..'],
+  },
+  {
+    y: 5, icon: [0, 6],
+    rows: ['...yy......oo.', '...y......occo', '...yy.....ohho', '...........oho', '...........oho', '...........oho', '............oo'],
+    side: ['...........oo.', '..........occo', '..........ohho', '...........oho', '...........oho', '...........oho', '............oo'],
+  },
+];
+const SP_CLOAK = [
+  '..............',
+  '..............',
+  '..............',
+  '......oo......',
+  '.....oKKo.....',
+  '....okKKKo....',
+  '...okKKKKKo...',
+  '..okKddddKKo..',
+  '..okddddddKo..',
+  '..oKddddddKo..',
+  '..oKddddddKo..',
+  '..oKddddddKo..',
+  '.oKKddddddKKo.',
+  '.okKKKyyKKKKo.',
+  '.okKKKKKKKkKo.',
+  '.okKKKKKKKkKo.',
+  'okKKKKKKKKKkKo',
+  'oooooooooooooo',
 ];
 const SP_QMARK = ['.qq.', 'q..q', '..q.', '.q..', '....', '.q..'];
+
+// ---- carriage parts and effects ----
 const SP_WHEEL = [
-  ['..oooo..', '.oWWWWo.', 'oWWhhWWo', 'oWhlhhWo', 'oWhhhhWo', 'oWWhhWWo', '.oWWWWo.', '..oooo..'],
-  ['..oooo..', '.oWWWWo.', 'oWWhhWWo', 'oWhhhhWo', 'oWhhlhWo', 'oWWhhWWo', '.oWWWWo.', '..oooo..'],
+  ['..oooooo..', '.oGGGGGGo.', 'oGWWYYWWGo', 'oGWWYYWWGo', 'oGYYhhYYGo', 'oGYYhhYYGo', 'oGWWYYWWGo', 'oGWWYYWWGo', '.oGGGGGGo.', '..oooooo..'],
+  ['..oooooo..', '.oGGGGGGo.', 'oGYWWWWYGo', 'oGWYWWYWGo', 'oGWWhhWWGo', 'oGWWhhWWGo', 'oGWYWWYWGo', 'oGYWWWWYGo', '.oGGGGGGo.', '..oooooo..'],
 ];
-const SP_WHEEL_S = ['.ooo.', 'oWWWo', 'oWhWo', 'oWWWo', '.ooo.'];
-const SP_PUFF = [
+const SP_WHEEL_S = ['.ooo.', 'oGGGo', 'oGhGo', 'oGGGo', '.ooo.'];
+const SP_SPARKLE = [
+  ['.........', '.........', '.........', '....y....', '...yWy...', '....y....', '.........', '.........', '.........'],
+  ['....y....', '....y....', '....W....', '...yWy...', 'yyWWWWWyy', '...yWy...', '....W....', '....y....', '....y....'],
+  ['W.......W', '.........', '..y...y..', '.........', '.........', '.........', '..y...y..', '.........', 'W.......W'],
+];
+const SP_SMOKE = [
   ['.........', '.........', '...ww....', '..wwww...', '..wwwww..', '...www...', '.........', '.........', '.........'],
   ['..ww.ww..', '.wwx.xww.', '.wx...xw.', '.........', '.........', '.wx...xw.', '.wwx.xww.', '..ww.ww..', '.........'],
   ['w.......w', '.........', '..w...w..', '.........', '.........', '.........', '..w...w..', '.........', 'w.......w'],
 ];
+const SP_STAR = ['.y.', 'yWy', '.y.'];
+const SP_DOT = ['...', '.W.', '...'];
+const SP_LANTERN_FLY = ['..o..', '.ooo.', 'oyyyo', 'oyYyo', 'oYWYo', 'oyYyo', 'oyyyo', '.ooo.', '..y..'];
+const SP_STAR_BIG = ['..y..', '.yWy.', 'yWWWy', '.yWy.', '..y..'];
+const SP_BUSH = ['....oooooo....', '..ooGGgGGgoo..', '.oGgGGGGGggGo.', 'oGGGyGGGGgGGGo', 'oGgGGGGgGGGGgo', 'oGGGGgGGGGyGGo', '.oggGGGGGGggo.', '..oooooooooo..'];
 const SP_BUBBLE = ['.ooooo.', 'owwwwwo', 'owwrwwo', 'owwrwwo', 'owwrwwo', 'owwwwwo', 'owwrwwo', 'owwwwwo', '.ooooo.', '..owo..', '...o...'];
 const SP_SHADOW = ['..zzzzzz..', '.zzzzzzzz.', '..zzzzzz..'];
 const SP_READY = ['...YYYYYY...', '.YYyyyyyyYY.', 'YyyyyyyyyyyY', '.YYyyyyyyYY.', '...YYYYYY...'];
-const SP_POT = [
-  '................', '.....oooooo.....', '...ooGGgggggoo..', '..oGGggggggdgo..', '.oGgggggGgggddo.', '.ogggGgggggggdo.',
-  '.oggggggggGgddo.', '..odgggggggddo..', '...oddddddddo...', '...oooooooooo...', '...oPPPPPPPPo...', '...oPwPPPPPPo...',
-  '...oQPPPPPPQo...', '....oQQQQQQo....', '.....oooooo.....', '................',
+
+// ---- courtyard furniture (16 x 16) and decorations ----
+const SP_CAULDRON = [
+  '................', '......b....b....', '...b.....b......', '..oooooooooooo..', '.oiBBbBBBBBbBIo.', '.oiiIIIIIIIIIIo.',
+  '..oiIIIIIIIIIo..', '.oiIIIIIIIIIIIo.', '.oiIIIIIIIIIIIo.', '.oiIIIIIIIIIIIo.', '.oiIIIIIIIIIIIo.', '..oiIIIIIIIIIo..',
+  '...oIIIIIIIIo...', '...oIo....oIo...', '...oo......oo...', '................',
 ];
-const SP_BENCH = [
-  '................', '................', '..oooooooooooo..', '..obbbbbbbbbbo..', '..oBBBBBBBBBBo..', '..oooooooooooo..',
-  '...oMo....oMo...', '.oooooooooooooo.', '.obbbbbbbbbbbbo.', '.obbbbbbbbbbbbo.', '.oBBBBBBBBBBBBo.', '.oooooooooooooo.',
-  '..oMo......oMo..', '..oMo......oMo..', '..ooo......ooo..', '................',
+const SP_BOOKS = [
+  '................', '........y.......', '.......yWy......', '.......oWo......', '.......oWo......', '..ooooooooooooo.',
+  '..o111111111PPo.', '.oooooooooooooo.', '.oPP2222222222o.', '.ooooooooooooooo', '..o3333333333PPo', '..o3y333333y3PPo',
+  '..o3333333333PPo', '..oooooooooooooo', '................', '................',
 ];
-const SP_BIN = [
-  '................', '....oooooooo....', '...ollllllllo...', '...oMMMMMMMMo...', '...oooooooooo...', '....oMlMMlmo....',
-  '....oMlMMlmo....', '....oMlMMlmo....', '....oMlMMlmo....', '....oMlMMlmo....', '....oMlMMlmo....', '....oMlMMlmo....',
-  '....oMlMMlmo....', '....oooooooo....', '................', '................',
+const SP_TRUNK = [
+  '................', '................', '................', '................', '................', '................',
+  '..oooooooooooo..', '.oLLbLLLLLLbLLo.', '.owwbwwwwwwbwwo.', '.ooooooYYoooooo.', '.owwbwwYYwwbwwo.', '.owwbwwwwwwbwwo.',
+  '.owwbwwwwwwbwwo.', '.oddbddddddbddo.', '.oooooooooooooo.', '................',
 ];
-const SP_LAMP = ['.ooooo.', 'olllllo', 'oYYYYYo', '.ooooo.']
-  .concat(Array(19).fill('..oMo..'), ['.oMMMo.', '.ooooo.']);
-const SP_SIGN = ['.ooooo.', 'onnnnno', 'onwwwno', 'onwnwno', 'onwwwno', 'onnnnno', '.ooooo.']
-  .concat(Array(10).fill('...M...'), ['..ooo..']);
+const SP_ORB = [
+  '................', '................', '......oooo......', '.....oWCCCo.....', '....oCWCCCCo....', '....oCCCCCCo....',
+  '....oCCCCCdo....', '.....oCCCdo.....', '....oooooooo....', '....ogGGGGgo....', '.....oSSSSo.....', '..oooooooooooo..',
+  '..oLLLLLLLLLLo..', '..oSSSSSSSSSSo..', '..oDDDDDDDDDDo..', '..oooooooooooo..',
+];
+const SP_LAMP = ['....o....', '...oIo...', '..ooooo..', '.oIIIIIo.', '.oyYYYyo.', '.oyYWYyo.', '.oyYYYyo.', '.ooooooo.']
+  .concat(Array(15).fill('...oIo...'), ['..oIIIo..', '..ooooo..']);
+const SP_SIGN = ['.ooooooooo.', 'oWWWWWWWWWo', 'oWWWWyWWWWo', 'oWWWyyyWWWo', 'oWWWWyWWWWo', 'oDDDDDDDDDo', '.ooooooooo.', '....oWo....',
+  '....oWoooo.', '....oWo.ooo', '....oWo.oyo', '....oWo.oyo', '....oWo.ooo'].concat(Array(5).fill('....oWo....'), ['...oWWWo...', '...ooooo...']);
+const SP_BANNERS = [
+  ['ooooooo', 'oGGGGGo', 'oBBBBBo', 'oBBGBBo', 'oBGGGBo', 'oBBGBBo', 'oBBBBBo', 'oBBBBBo', 'oBBBBBo', 'oBBoBBo', 'oBo.oBo', 'oo...oo'],
+  ['ooooooo', 'oGGGGGo', 'oBBBBBo', 'oBBGGBo', 'oBGBBBo', 'oBGBBBo', 'oBBGGBo', 'oBBBBBo', 'oBBBBBo', 'oBBoBBo', 'oBo.oBo', 'oo...oo'],
+];
+const SP_WALL_LANTERN = ['..o..', '.ooo.', 'oyYyo', 'oYWYo', 'oyYyo', '.ooo.', '..o..'];
+const SP_WINDOW = ['.ooo.', 'oyyyo', 'oyYyo', 'oyyyo', 'oyyyo', 'ooooo'];
 
 // ---- colours and painting ----
 let SP_cache = null;
@@ -98,16 +196,21 @@ function SP_mix(ctx, a, b, t) {
   return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * t)).join(',')})`;
 }
 
+const SP_COLOR_NAMES = ['outline', 'white', 'sparkle', 'shadow', 'ready', 'ready-edge', 'sky', 'sky-mid', 'sky-low', 'star', 'moon', 'stone',
+  'stone-dark', 'stone-light', 'stone-deep', 'roof', 'banner', 'gold', 'gold-dark', 'lantern', 'glow', 'cobble', 'cobble-dark', 'cobble-light',
+  'walk', 'walk-line', 'flag', 'flag-light', 'flag-dark', 'flag-line', 'moss', 'rune', 'rune-dark', 'rune-glow', 'lawn', 'lawn-dark', 'lawn-light',
+  'flower', 'hedge', 'hedge-dark', 'hedge-light', 'wood', 'wood-dark', 'wood-light', 'iron', 'iron-light', 'brew', 'brew-dark', 'book-1', 'book-2',
+  'book-3', 'page', 'orb', 'orb-dark', 'coach-trim', 'coach-inside', 'glass', 'glass-dark', 'wheel', 'wheel-glow', 'bubble', 'bubble-ink', 'puff',
+  'puff-dark', 'skin', 'blush', 'mouth', 'hair', 'hair-light', 'robe', 'robe-light', 'shoe', 'owl', 'owl-light', 'cloak', 'cloak-light',
+  'cloak-dark', 'cloak-2', 'mark'];
+
 function SP_readColors() {
   const css = getComputedStyle(document.documentElement);
   const get = n => css.getPropertyValue('--' + n).trim();
   const c = {};
-  for (const n of ['outline', 'white', 'shadow', 'ready', 'lot', 'lot-line', 'lot-dot', 'road', 'road-dark', 'road-line', 'kerb', 'kerb-shade',
-    'platform', 'pad', 'pad-edge', 'grass', 'grass-dark', 'grass-light', 'planter', 'planter-dark', 'hedge', 'hedge-dark', 'hedge-light', 'flower',
-    'bench', 'bench-dark', 'metal', 'metal-dark', 'metal-light', 'glass', 'glass-dark', 'bus-inside', 'bus-trim', 'wheel', 'hubcap', 'headlight',
-    'sign', 'bubble', 'bubble-ink', 'puff', 'skin', 'skin-shade', 'blush', 'mouth', 'hair', 'pants', 'hidden', 'hidden-dark', 'mark']) c[n] = get(n);
-  c.shirts = [c.hidden];
-  for (let i = 1; i <= 6; i++) c.shirts.push(get('shirt-' + i));
+  for (const n of SP_COLOR_NAMES) c[n] = get(n);
+  c.trims = [c.cloak];
+  for (let i = 1; i <= 6; i++) c.trims.push(get('trim-' + i));
   return c;
 }
 
@@ -127,160 +230,215 @@ function SP_sprite(rows, pal) {
   SP_paint(c.getContext('2d'), rows, pal);
   return c;
 }
+function SP_flip(img) {
+  const c = SP_canvas(img.width, img.height), x = c.getContext('2d');
+  x.scale(-1, 1);
+  x.drawImage(img, -img.width, 0);
+  return c;
+}
 const SP_rect = (ctx, col, x, y, w, h) => { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); };
 
-// ---- people ----
-function SP_personRows(hat) {
-  const g = SP_BASE.map(r => r.split(''));
-  if (hat) hat.rows.forEach((r, y) => { for (let x = 0; x < 12; x++) if (r[x] !== '.') g[hat.y + y][x] = r[x]; });
-  const join = a => a.map(r => r.join(''));
-  const stand = join(g);
-  const bob = ['............'].concat(stand.slice(0, 14), [stand[15]]);
-  const walk = SP_LEGS.map(l => stand.slice(0, 14).concat(l));
-  const hop = stand.slice(0, 9).concat(SP_HOP);
-  return { stand, bob, walkA: walk[0], walkB: walk[1], hop };
+// ---- students ----
+function SP_overlay(base, rows, y0, flip) {
+  const g = base.map(r => r.split(''));
+  rows.forEach((r, y) => {
+    const s = flip ? r.split('').reverse().join('') : r;
+    for (let x = 0; x < s.length; x++) if (s[x] !== '.') g[y0 + y][x] = s[x];
+  });
+  return g.map(r => r.join(''));
 }
 
-function SP_people(C, ctx) {
+function SP_walkSet(rows, feet, pal) {
+  const stand = SP_sprite(rows, pal);
+  return [SP_sprite(rows.slice(0, 17).concat([feet[0]]), pal), stand, SP_sprite(rows.slice(0, 17).concat([feet[1]]), pal), stand];
+}
+
+function SP_students(C, ctx) {
   const out = [null];
   for (let n = 1; n <= 6; n++) {
-    const shirt = C.shirts[n];
-    const dark = SP_mix(ctx, shirt, C.outline, 0.3), light = SP_mix(ctx, shirt, C.white, 0.4);
+    const trim = C.trims[n], gear = SP_GEAR[n];
+    const dark = SP_mix(ctx, trim, C.outline, 0.3), light = SP_mix(ctx, trim, C.white, 0.45);
     const pal = {
-      o: C.outline, e: C.outline, r: C.hair, s: C.skin, b: C.blush, m: C.mouth, w: C.white, p: C.pants,
-      c: shirt, C: dark, H: shirt, K: dark, L: light,
+      o: C.outline, e: C.outline, h: C.hair, H: C['hair-light'], s: C.skin, b: C.blush, m: C.mouth, R: C.robe, r: C['robe-light'], f: C.shoe,
+      c: trim, C: dark, L: light, y: C.gold, Y: C.sparkle, O: C.owl, W: C['owl-light'], k: C.outline,
     };
-    const R = SP_personRows(SP_HATS[n]);
-    const stand = SP_sprite(R.stand, pal);
-    const head = SP_canvas(10, 10);
-    head.getContext('2d').drawImage(stand, 1, 1, 10, 10, 0, 0, 10, 10);
-    const icon = SP_hatIcon(SP_HATS[n], pal);
+    const front = SP_overlay(SP_FRONT, gear.rows, gear.y, false);
+    const back = SP_overlay(SP_BACK, gear.back || gear.rows, gear.y, !gear.back);
+    const side = SP_overlay(SP_SIDE, gear.side || gear.rows, gear.y, false);
+    const stand = SP_sprite(front, pal);
+    const left = SP_walkSet(side, SP_FEET.side, pal);
+    const head = SP_canvas(8, 8);
+    head.getContext('2d').drawImage(stand, 3, 4, 8, 8, 0, 0, 8, 8);
     out.push({
-      idle: [stand, SP_sprite(R.bob, pal)],
-      walk: [SP_sprite(R.walkA, pal), stand, SP_sprite(R.walkB, pal), stand],
-      hop: SP_sprite(R.hop, pal), head, icon, dark, light,
+      idle: [stand, SP_sprite(['.'.repeat(14)].concat(front.slice(0, 15), front.slice(16)), pal)],
+      walk: {
+        front: SP_walkSet(front, SP_FEET.front, pal), back: SP_walkSet(back, SP_FEET.front, pal),
+        left, right: left.map(SP_flip), side: SP_sprite(side, pal),
+      },
+      hop: SP_sprite(front.slice(0, 12).concat(SP_HOP), pal), head, icon: SP_gearIcon(gear, pal), dark, light,
     });
   }
   return out;
 }
 
-function SP_hatIcon(hat, pal) {
-  const xs = [], ys = [];
-  hat.rows.forEach((r, y) => { for (let x = 0; x < 12; x++) if (r[x] !== '.') { xs.push(x); ys.push(y); } });
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-  const c = SP_canvas(x1 - x0 + 1, y1 - y0 + 1);
-  SP_paint(c.getContext('2d'), hat.rows.slice(y0, y1 + 1).map(r => r.slice(x0, x1 + 1)), pal);
-  return c;
+function SP_gearIcon(gear, pal) {
+  const rows = gear.rows.slice(gear.icon[0], gear.icon[1] + 1);
+  let x0 = 99, x1 = -1;
+  rows.forEach(r => { for (let x = 0; x < r.length; x++) if (r[x] !== '.') { x0 = Math.min(x0, x); x1 = Math.max(x1, x); } });
+  return SP_sprite(rows.map(r => r.slice(x0, x1 + 1)), pal);
 }
 
-function SP_hiddenSprite(C) {
-  const rows = SP_BASE.map(r => r.replace(/o/g, 'G').replace(/[^.G]/g, 'g'));
-  const g = rows.map(r => r.split(''));
-  SP_QMARK.forEach((r, y) => { for (let x = 0; x < 4; x++) if (r[x] !== '.') g[4 + y][4 + x] = 'q'; });
-  return SP_sprite(g.map(r => r.join('')), { g: C.hidden, G: C['hidden-dark'], q: C.mark });
+function SP_cloakSprite(C, cloak) {
+  const g = SP_CLOAK.map(r => r.split(''));
+  SP_QMARK.forEach((r, y) => { for (let x = 0; x < 4; x++) if (r[x] !== '.') g[7 + y][5 + x] = 'q'; });
+  return SP_sprite(g.map(r => r.join('')), { o: C.outline, K: cloak, k: C['cloak-light'], d: C['cloak-dark'], y: C.gold, q: C.mark });
 }
 
-// ---- buses ----
-// Big bus 54 x 28 facing left: windscreen, door (centre column SC_DOOR_COL), three windows, a side plate with the hat icon.
-function SP_bigBus(C, P) {
-  const c = SP_canvas(SC_BUS_W, SC_BUS_H), x = c.getContext('2d');
-  const o = C.outline, W = SC_BUS_W;
-  SP_rect(x, o, 1, 0, W - 2, 24);
-  SP_rect(x, o, 0, 1, W, 22);
-  SP_rect(x, P.body, 1, 1, W - 2, 22);
-  SP_rect(x, P.light, 2, 1, W - 4, 2);
-  SP_rect(x, P.dark, 1, 21, W - 2, 2);
-  SP_rect(x, C['bus-trim'], 1, 15, W - 2, 2);
-  // windscreen
-  SP_rect(x, o, 0, 3, 8, 11);
-  SP_rect(x, C.glass, 1, 4, 6, 9);
-  SP_rect(x, C['glass-dark'], 1, 10, 6, 3);
-  SP_rect(x, C.white, 3, 5, 1, 1);
-  SP_rect(x, C.white, 2, 6, 1, 1);
-  SP_rect(x, C.headlight, 1, 17, 2, 2);
+// ---- carriages ----
+// Paints a rounded silhouette row by row: span(y) = [left, right] or null, fill(y) = colour inside the outline.
+function SP_shape(x, o, y0, y1, span, fill) {
+  let prev = null;
+  for (let y = y0; y <= y1; y++) {
+    const [a, b] = span(y);
+    SP_rect(x, o, a, y, b - a + 1, 1);
+    if (y > y0 && y < y1) SP_rect(x, fill(y), a + 1, y, b - a - 1, 1);
+    if (prev && a < prev[0]) { SP_rect(x, o, a, y, prev[0] - a + 1, 1); SP_rect(x, o, prev[1], y, b - prev[1] + 1, 1); }
+    if (prev && a > prev[0]) { SP_rect(x, o, prev[0], y, a - prev[0], 1); SP_rect(x, o, b + 1, y, prev[1] - b, 1); }
+    prev = [a, b];
+  }
+}
+
+// Big coach 54 x 28 facing left: domed roof, lantern post at the front, door (centre SC_DOOR_COL), three lit arched
+// windows, a luggage rack at the back and a belly between the glowing wheels with a plaque showing the colour's gear.
+function SP_coach(C, P) {
+  const c = SP_canvas(SC_BUS_W, SC_BUS_H), x = c.getContext('2d'), o = C.outline;
+  const spans = [[17, 37], [12, 42], [9, 45], [7, 47]];
+  SP_shape(x, o, 0, 23, y => spans[y] || (y <= 17 ? [5, 49] : y === 18 ? [6, 48] : y <= 22 ? [11, 43] : [12, 42]),
+    y => (y < 4 ? P.dark : y === 4 || y === 15 ? C['coach-trim'] : y === 5 ? P.light : y > 15 ? P.dark : P.body));
+  SP_rect(x, P.light, 18, 1, 19, 1);
+  SP_rect(x, C.gold, 27, 0, 1, 2);
+  for (const gx of [11, 43]) SP_rect(x, C.gold, gx, 3, 1, 1);
+  // lantern post at the front
+  SP_rect(x, o, 2, 6, 1, 12);
+  SP_rect(x, o, 0, 1, 5, 6);
+  SP_rect(x, C.lantern, 1, 2, 3, 4);
+  SP_rect(x, C.sparkle, 2, 3, 1, 2);
+  // luggage rack at the back
+  SP_rect(x, o, 49, 7, 5, 10);
+  SP_rect(x, C['wood-dark'], 50, 8, 3, 8);
+  SP_rect(x, C.gold, 50, 11, 3, 1);
   // door
-  SP_rect(x, o, 9, 3, 11, 20);
-  SP_rect(x, C.glass, 10, 4, 9, 9);
-  SP_rect(x, P.dark, 10, 14, 9, 8);
-  SP_rect(x, o, 14, 4, 1, 18);
-  SP_rect(x, C.white, 11, 5, 1, 2);
-  SP_rect(x, C.white, 16, 5, 1, 2);
-  // windows
+  SP_rect(x, o, 8, 5, 9, 18);
+  SP_rect(x, P.dark, 9, 6, 7, 16);
+  SP_rect(x, C.glass, 10, 7, 5, 5);
+  SP_rect(x, o, 10, 7, 1, 1);
+  SP_rect(x, o, 14, 7, 1, 1);
+  SP_rect(x, C.gold, 14, 14, 1, 1);
+  // windows (arched, lit from inside)
   for (let k = 0; k < 3; k++) {
-    const wx = 21 + 11 * k;
-    SP_rect(x, o, wx - 1, 3, 12, 12);
-    SP_rect(x, C.glass, wx, 4, 10, 10);
-    SP_rect(x, C['glass-dark'], wx, 11, 10, 3);
-    SP_rect(x, C.white, wx + 1, 5, 2, 1);
+    const wx = 19 + 9 * k;
+    SP_rect(x, o, wx - 1, 5, 10, 10);
+    SP_rect(x, C.glass, wx, 6, 8, 8);
+    SP_rect(x, C['glass-dark'], wx, 11, 8, 3);
+    SP_rect(x, o, wx, 6, 2, 1);
+    SP_rect(x, o, wx, 7, 1, 1);
+    SP_rect(x, o, wx + 6, 6, 2, 1);
+    SP_rect(x, o, wx + 7, 7, 1, 1);
+    SP_rect(x, C.white, wx + 2, 7, 2, 1);
   }
-  // side plate with the hat icon
-  SP_rect(x, o, 25, 16, 16, 7);
-  SP_rect(x, C['bus-trim'], 26, 17, 14, 5);
-  x.drawImage(P.icon, 33 - Math.floor(P.icon.width / 2), Math.max(16, 22 - P.icon.height));
-  // wheel arches
-  SP_rect(x, o, 0, 19, 10, 5);
-  SP_rect(x, o, 42, 19, 10, 5);
+  // plaque with the gear icon
+  SP_rect(x, o, 18, 15, 18, 9);
+  SP_rect(x, C['coach-trim'], 19, 16, 16, 7);
+  x.drawImage(P.icon, 27 - Math.floor(P.icon.width / 2), 16 + Math.floor((7 - P.icon.height) / 2));
   return c;
 }
 
-function SP_smallBus(C, P) {
-  const c = SP_canvas(SC_SMALL_W, 26), x = c.getContext('2d');
-  const o = C.outline, top = 9;
-  // destination board on the roof with the hat icon
-  SP_rect(x, o, 7, 0, 16, 9);
-  SP_rect(x, C['bus-trim'], 8, 1, 14, 7);
-  x.drawImage(P.icon, 15 - Math.floor(P.icon.width / 2), Math.max(1, 8 - P.icon.height));
-  SP_rect(x, o, 1, top, SC_SMALL_W - 2, 14);
-  SP_rect(x, o, 0, top + 1, SC_SMALL_W, 12);
-  SP_rect(x, P.body, 1, top + 1, SC_SMALL_W - 2, 12);
-  SP_rect(x, P.light, 2, top + 1, SC_SMALL_W - 4, 1);
-  SP_rect(x, P.dark, 1, top + 11, SC_SMALL_W - 2, 1);
-  SP_rect(x, C['bus-trim'], 1, top + 8, SC_SMALL_W - 2, 1);
-  SP_rect(x, C.glass, 1, top + 2, 3, 5);
+function SP_smallCoach(C, P, wheel) {
+  const c = SP_canvas(SC_SMALL_W, SC_SMALL_H), x = c.getContext('2d'), o = C.outline;
+  // pennant in the coach colour and a plaque with the gear icon on the roof
+  SP_rect(x, o, 2, 0, 1, 10);
   for (let k = 0; k < 4; k++) {
-    SP_rect(x, o, 5 + 6 * k, top + 1, 7, 7);
-    SP_rect(x, C.glass, 6 + 6 * k, top + 2, 5, 5);
+    SP_rect(x, P.body, 3, k, 4 - k, 1);
+    SP_rect(x, o, 7 - k, k, 1, 1);
   }
-  SP_rect(x, o, 2, top + 10, 7, 3);
-  SP_rect(x, o, 20, top + 10, 7, 3);
+  SP_rect(x, o, 3, 0, 4, 1);
+  SP_rect(x, o, 3, 4, 1, 1);
+  SP_rect(x, o, 9, 0, 17, 9);
+  SP_rect(x, C['coach-trim'], 10, 1, 15, 7);
+  x.drawImage(P.icon, 17 - Math.floor(P.icon.width / 2), 1 + Math.floor((7 - P.icon.height) / 2));
+  const spans = [[8, 21], [4, 25], [2, 27]];
+  SP_shape(x, o, 9, 23, y => spans[y - 9] || (y <= 19 ? [1, 28] : y <= 22 ? [5, 24] : [6, 23]),
+    y => (y < 12 ? P.dark : y === 12 ? C['coach-trim'] : y >= 19 ? P.dark : P.body));
+  for (let k = 0; k < 3; k++) {
+    SP_rect(x, o, 4 + 8 * k, 13, 7, 6);
+    SP_rect(x, C.glass, 5 + 8 * k, 14, 5, 4);
+    SP_rect(x, o, 5 + 8 * k, 14, 1, 1);
+    SP_rect(x, o, 9 + 8 * k, 14, 1, 1);
+  }
+  x.drawImage(wheel, 3, 21);
+  x.drawImage(wheel, 21, 21);
   return c;
+}
+
+function SP_ellipse(w, h, ring, fill) {
+  const rows = [];
+  for (let y = 0; y < h; y++) {
+    let r = '';
+    for (let x = 0; x < w; x++) {
+      const dx = (x + 0.5 - w / 2) / (w / 2), dy = (y + 0.5 - h / 2) / (h / 2), d = dx * dx + dy * dy;
+      r += d > 1 ? '.' : d > 0.55 ? ring : fill;
+    }
+    rows.push(r);
+  }
+  return rows;
 }
 
 function SP_build() {
   const C = SP_readColors();
   const tmp = SP_canvas(1, 1).getContext('2d');
-  const people = SP_people(C, tmp);
-  const wheelPal = { o: C.outline, W: C.wheel, h: C.hubcap, l: C.white };
+  C.flag2 = SP_mix(tmp, C.flag, C['flag-dark'], 0.35);
+  const students = SP_students(C, tmp);
+  const wheelPal = { o: C.outline, G: C['wheel-glow'], W: C.wheel, Y: C.gold, h: C.gold };
   const wheelS = SP_sprite(SP_WHEEL_S, wheelPal);
-  const bus = [null], small = [null];
+  const coach = [null], small = [null];
   for (let n = 1; n <= 6; n++) {
-    const P = { body: C.shirts[n], dark: people[n].dark, light: people[n].light, icon: people[n].icon };
-    bus.push(SP_bigBus(C, P));
-    const s = SP_smallBus(C, P), sx = s.getContext('2d');
-    sx.drawImage(wheelS, 3, 21);
-    sx.drawImage(wheelS, 21, 21);
-    small.push(s);
+    const P = { body: C.trims[n], dark: students[n].dark, light: students[n].light, icon: students[n].icon };
+    coach.push(SP_coach(C, P));
+    small.push(SP_smallCoach(C, P, wheelS));
   }
-  const doorOpen = SP_canvas(9, 18), dx = doorOpen.getContext('2d');
-  SP_rect(dx, C['bus-inside'], 0, 0, 9, 18);
-  SP_rect(dx, C.glass, 0, 0, 1, 18);
-  SP_rect(dx, C.glass, 8, 0, 1, 18);
-  const furniture = {
-    pot: SP_sprite(SP_POT, { o: C.outline, g: C.hedge, G: C['hedge-light'], d: C['hedge-dark'], P: C.planter, Q: C['planter-dark'], w: C.kerb }),
-    bench: SP_sprite(SP_BENCH, { o: C.outline, b: C.bench, B: C['bench-dark'], M: C['metal-dark'] }),
-    bin: SP_sprite(SP_BIN, { o: C.outline, M: C.metal, m: C['metal-dark'], l: C['metal-light'] }),
-    lamp: SP_sprite(SP_LAMP, { o: C.outline, l: C['metal-light'], Y: C.headlight, M: C['metal-dark'] }),
-    sign: SP_sprite(SP_SIGN, { o: C.outline, n: C.sign, w: C.white, M: C['metal-dark'] }),
-  };
+  const doorOpen = SP_canvas(7, 16), dx = doorOpen.getContext('2d');
+  SP_rect(dx, C['coach-inside'], 0, 0, 7, 16);
+  SP_rect(dx, C.glass, 0, 0, 1, 16);
+  const rune = SP_ellipse(14, 8, 'R', 'g').map(r => r.split(''));
+  [[3, 4], [10, 4], [7, 1], [6, 6]].forEach(([x, y]) => { rune[y][x] = 'r'; });
+  const lit = { o: C.outline, y: C.lantern, Y: C.sparkle, W: C.white, I: C.iron };
+  const star = c => SP_sprite(SP_STAR, { y: c, W: C.white });
   return {
-    C, people, bus, small, doorOpen, furniture,
-    hidden: SP_hiddenSprite(C),
+    C, students, coach, small, doorOpen,
+    hidden: [SP_cloakSprite(C, C.cloak), SP_cloakSprite(C, C['cloak-2'])],
     wheel: SP_WHEEL.map(r => SP_sprite(r, wheelPal)),
-    puff: SP_PUFF.map(r => SP_sprite(r, { w: C.puff, x: C['kerb-shade'] })),
+    sparkle: SP_SPARKLE.map(r => SP_sprite(r, { y: C.gold, W: C.sparkle })),
+    smoke: SP_SMOKE.map(r => SP_sprite(r, { w: C.puff, x: C['puff-dark'] })),
+    marker: [star(C.gold), SP_sprite(SP_DOT, { W: C.sparkle })],
+    stars: [C.gold, C.sparkle].concat(C.trims.slice(1)).map(star),
+    bigStars: [C.gold, C.sparkle].concat(C.trims.slice(1)).map(c => SP_sprite(SP_STAR_BIG, { y: c, W: C.white })),
+    bush: SP_sprite(SP_BUSH, { o: C.outline, G: C.hedge, g: C['hedge-dark'], y: C.lantern }),
+    lanternFly: SP_sprite(SP_LANTERN_FLY, lit),
     bubble: SP_sprite(SP_BUBBLE, { o: C.outline, w: C.bubble, r: C['bubble-ink'] }),
     shadow: SP_sprite(SP_SHADOW, { z: C.shadow }),
-    ready: SP_sprite(SP_READY, { y: C.ready, Y: C['pad-edge'] }),
-    confetti: C.shirts.slice(1),
+    ready: SP_sprite(SP_READY, { y: C.ready, Y: C['ready-edge'] }),
+    rune: SP_sprite(rune.map(r => r.join('')), { R: C.rune, g: C['rune-glow'], r: C['rune-dark'] }),
+    furniture: {
+      cauldron: SP_sprite(SP_CAULDRON, { o: C.outline, i: C['iron-light'], I: C.iron, B: C['brew-dark'], b: C.brew }),
+      books: SP_sprite(SP_BOOKS, { o: C.outline, 1: C['book-1'], 2: C['book-2'], 3: C['book-3'], P: C.page, y: C.lantern, W: C.white }),
+      trunk: SP_sprite(SP_TRUNK, { o: C.outline, L: C['wood-light'], w: C.wood, d: C['wood-dark'], b: C['gold-dark'], Y: C.gold }),
+      orb: SP_sprite(SP_ORB, { o: C.outline, C: C.orb, d: C['orb-dark'], W: C.white, G: C.gold, g: C['gold-dark'], S: C.stone, L: C['stone-light'], D: C['stone-dark'] }),
+      lamp: SP_sprite(SP_LAMP, lit),
+      sign: SP_sprite(SP_SIGN, { o: C.outline, W: C.wood, D: C['wood-dark'], y: C.lantern }),
+      banners: SP_BANNERS.map(r => SP_sprite(r, { o: C.outline, B: C.banner, G: C.moon })),
+      wallLantern: SP_sprite(SP_WALL_LANTERN, lit),
+      window: SP_sprite(SP_WINDOW, lit),
+    },
   };
 }
 const SP_sprites = () => SP_cache || (SP_cache = SP_build());
@@ -288,141 +446,282 @@ const SP_sprites = () => SP_cache || (SP_cache = SP_build());
 // ---- static ground ----
 const SP_hash = (a, b) => (Math.imul(a + 1, 73856093) ^ Math.imul(b + 7, 19349663)) >>> 0;
 
-function SP_grass(ctx, C, x0, y0, w, h) {
-  SP_rect(ctx, C.grass, x0, y0, w, h);
+function SP_lawn(ctx, C, x0, y0, w, h) {
+  SP_rect(ctx, C.lawn, x0, y0, w, h);
   for (let y = y0; y < y0 + h - 2; y += 5) {
     for (let x = x0; x < x0 + w - 4; x += 6) {
-      const v = SP_hash(x, y) % 7;
-      if (v > 1) continue;
+      const v = SP_hash(x, y) % 9;
+      if (v > 2) continue;
       const tx = x + (SP_hash(y, x) % 3);
-      SP_rect(ctx, C['grass-dark'], tx, y + 1, 1, 2);
-      SP_rect(ctx, C['grass-dark'], tx + 2, y, 1, 3);
-      SP_rect(ctx, v ? C['grass-dark'] : C['grass-light'], tx + 4, y + 1, 1, 2);
+      if (v === 2) { if (SP_hash(x + 3, y) % 3 === 0) SP_rect(ctx, C.flower, tx + 1, y + 1, 1, 1); continue; }
+      SP_rect(ctx, C['lawn-dark'], tx, y + 1, 1, 2);
+      SP_rect(ctx, C['lawn-dark'], tx + 2, y, 1, 3);
+      SP_rect(ctx, v ? C['lawn-dark'] : C['lawn-light'], tx + 4, y + 1, 1, 2);
     }
   }
 }
 
-// One wall cell. Lone walls become a pot plant, bench or bin; joined walls form one planter bed.
+// Paved walkway with joints (platform and the side column).
+function SP_walk(ctx, C, x0, y0, w, h) {
+  SP_rect(ctx, C.walk, x0, y0, w, h);
+  for (let y = y0; y < y0 + h; y += 8) {
+    SP_rect(ctx, C['walk-line'], x0, y, w, 1);
+    for (let x = x0 + ((y / 8) & 1) * 6; x < x0 + w; x += 12) SP_rect(ctx, C['walk-line'], x, y, 1, Math.min(8, y0 + h - y));
+  }
+}
+
+function SP_cobbles(ctx, C, x0, y0, w, h) {
+  SP_rect(ctx, C.cobble, x0, y0, w, h);
+  for (let y = y0, r = 0; y < y0 + h; y += 4, r++) {
+    for (let x = x0 - (r & 1) * 3; x < x0 + w; x += 6) {
+      const L = Math.max(x, x0), R = Math.min(x + 6, x0 + w);
+      if (R <= L) continue;
+      SP_rect(ctx, C['cobble-dark'], L, y + 3, R - L, 1);
+      if (x + 5 < x0 + w && x + 5 >= x0) SP_rect(ctx, C['cobble-dark'], x + 5, y, 1, 3);
+      if (x + 1 >= x0 && x + 3 <= x0 + w) SP_rect(ctx, C['cobble-light'], x + 1, y, 2, 1);
+    }
+  }
+}
+
+function SP_glow(ctx, C, cx, cy, r) {
+  ctx.fillStyle = C.glow;
+  ctx.fillRect(cx - r, cy - r + 2, 2 * r + 1, 2 * r - 3);
+  ctx.fillRect(cx - r + 2, cy - r, 2 * r - 3, 2 * r + 1);
+}
+
+// Dusk sky and the school wall (crenellations, lit windows, banners, wall lanterns, a gate) in the band 0..top.
+function SP_facade(ctx, S, W, top, gateX, stars) {
+  const C = S.C, F = S.furniture, wallH = Math.min(top, 30), wy = top - wallH;
+  SP_rect(ctx, C.sky, 0, 0, W, wy);
+  if (wy > 0) {
+    SP_rect(ctx, C['sky-mid'], 0, Math.max(0, wy - 14), W, Math.min(14, wy));
+    SP_rect(ctx, C['sky-low'], 0, Math.max(0, wy - 6), W, Math.min(6, wy));
+    for (let x = 0; x < W; x += 2) {
+      if (wy >= 15) SP_rect(ctx, C.sky, x + ((wy >> 1) & 1), wy - 15, 1, 1);
+      if (wy >= 7) SP_rect(ctx, C['sky-mid'], x + 1, wy - 7, 1, 1);
+    }
+  }
+  // stars (twinkled per frame) and a crescent moon
+  for (let y = 1; y < wy - 9; y += 3) {
+    for (let x = 2; x < W - 2; x += 7) {
+      const v = SP_hash(x, y) % 23;
+      if (v > 1) continue;
+      const sx = x + (SP_hash(y, x) % 5);
+      SP_rect(ctx, v ? C['sky-low'] : C.star, sx, y, 1, 1);
+      if (!v) stars.push(sx, y);
+    }
+  }
+  if (wy >= 16) {
+    const mx = W - 26, my = 3;
+    SP_rect(ctx, C.moon, mx + 1, my, 4, 7);
+    SP_rect(ctx, C.moon, mx, my + 1, 6, 5);
+    SP_rect(ctx, C.sky, mx + 3, my, 4, 5);
+    SP_rect(ctx, C.sky, mx + 4, my + 5, 2, 1);
+  }
+  // the school's skyline behind the wall: a hall with lit windows between two towers
+  if (wy >= 18) {
+    const hw = Math.min(Math.round(W * 0.36), 84), hh = Math.min(wy - 12, 34), hx = Math.round(gateX - hw / 2);
+    SP_rect(ctx, C['stone-deep'], hx, wy - hh, hw, hh);
+    for (let r = 0; r < 8; r++) SP_rect(ctx, C.roof, hx - 2 + 8 - r, wy - hh - 8 + r, hw + 4 - 2 * (8 - r), 1);
+    for (let y = wy - hh + 4; y < wy - 5; y += 10) for (let x = hx + 5; x < hx + hw - 5; x += 9) SP_rect(ctx, C.lantern, x, y, 2, 3);
+    for (const tx of [hx - 13, hx + hw + 1]) {
+      const th = Math.min(wy - 6, hh + 14), top = wy - th;
+      SP_rect(ctx, C['stone-deep'], tx, top, 12, th);
+      for (let r = 0; r < 12; r++) { const half = Math.round(r * 0.55); SP_rect(ctx, C.roof, tx + 5 - half, top - 12 + r, 2 + 2 * half, 1); }
+      SP_rect(ctx, C.gold, tx + 5, top - 14, 2, 2);
+      SP_rect(ctx, C.lantern, tx + 5, top + 5, 2, 3);
+    }
+  }
+  // the wall
+  SP_rect(ctx, C.stone, 0, wy, W, wallH);
+  for (let y = wy + 4, r = 0; y < top; y += 5, r++) {
+    SP_rect(ctx, C['stone-dark'], 0, y, W, 1);
+    for (let x = (r & 1) * 5; x < W; x += 10) {
+      SP_rect(ctx, C['stone-dark'], x, y - 4, 1, 4);
+      SP_rect(ctx, C['stone-light'], x + 1, y - 4, 3, 1);
+    }
+  }
+  for (let x = -2; x < W; x += 10) {
+    SP_rect(ctx, C.outline, x, wy - 5, 7, 1);
+    SP_rect(ctx, C.stone, x, wy - 4, 7, 4);
+    SP_rect(ctx, C['stone-light'], x, wy - 4, 7, 1);
+    SP_rect(ctx, C['stone-dark'], x + 6, wy - 4, 1, 4);
+  }
+  SP_rect(ctx, C['stone-light'], 0, wy, W, 1);
+  SP_rect(ctx, C['stone-deep'], 0, top - 2, W, 2);
+  if (wallH >= 20) {
+    const gw = 22, gh = Math.min(wallH - 3, 22), gx = Math.round(gateX - gw / 2), gy = top - gh;
+    SP_rect(ctx, C['stone-light'], gx - 2, gy - 2, gw + 4, gh + 2);
+    SP_rect(ctx, C.outline, gx - 1, gy - 1, gw + 2, gh + 1);
+    SP_rect(ctx, C['wood-dark'], gx, gy + 2, gw, gh - 2);
+    SP_rect(ctx, C['wood-dark'], gx + 3, gy, gw - 6, 2);
+    for (let x = gx + 2; x < gx + gw; x += 4) SP_rect(ctx, C.wood, x, gy + 3, 2, gh - 3);
+    SP_rect(ctx, C.outline, gx + gw / 2, gy, 1, gh);
+    for (const yy of [gy + 6, gy + gh - 5]) SP_rect(ctx, C.iron, gx, yy, gw, 1);
+    SP_rect(ctx, C.gold, gx + gw / 2 - 2, gy + gh / 2, 1, 2);
+    SP_rect(ctx, C.gold, gx + gw / 2 + 2, gy + gh / 2, 1, 2);
+  }
+  for (let x = 14, k = 0; x < W - 6; x += 26, k++) {
+    if (wallH >= 20 && Math.abs(x + 3 - gateX) < 20) continue;
+    if (k % 2 === 0 && wallH >= 16) ctx.drawImage(F.banners[(k >> 1) & 1], x, wy + 1);
+    else if (k % 2 === 1 && wallH >= 12) {
+      SP_glow(ctx, C, x + 2, wy + 6, 5);
+      ctx.drawImage(F.wallLantern, x, wy + 3);
+      if (wallH >= 24) ctx.drawImage(F.window, x, wy + 13);
+    }
+  }
+}
+
+// One wall cell. Joined walls form a hedge bed in a stone planter; a lone wall becomes a cauldron, a stack of spell
+// books with a candle, a trunk or a crystal orb on a plinth.
 function SP_wall(ctx, S, cells, w, i, x0, y0) {
-  const C = S.C, col = i % w, row = Math.floor(i / w), WALL = StopRules.WALL;
+  const C = S.C, F = S.furniture, col = i % w, row = Math.floor(i / w), WALL = StopRules.WALL;
   const at = (c, r) => c >= 0 && c < w && r >= 0 && r * w + c < cells.length && cells[r * w + c] === WALL;
   const N = at(col, row - 1), E = at(col + 1, row), Sd = at(col, row + 1), W = at(col - 1, row);
   if (!N && !E && !Sd && !W) {
-    const kind = SP_hash(col, row) % 3;
-    ctx.drawImage(kind === 0 ? S.furniture.pot : kind === 1 ? S.furniture.bench : S.furniture.bin, x0, y0);
+    ctx.drawImage([F.cauldron, F.books, F.trunk, F.orb][SP_hash(col, row) % 4], x0, y0);
     return;
   }
   SP_rect(ctx, C.hedge, x0, y0, 16, 16);
   for (let y = 0; y < 16; y++) {
     for (let x = 0; x < 16; x++) {
-      const v = SP_hash(x0 + x, y0 + y) % 19;
+      const v = SP_hash(x0 + x, y0 + y) % 13;
       if (v === 0) SP_rect(ctx, C['hedge-light'], x0 + x, y0 + y, 1, 1);
       else if (v === 1) SP_rect(ctx, C['hedge-dark'], x0 + x, y0 + y, 1, 1);
     }
   }
-  if (SP_hash(row, col) % 3 === 0) {
+  if (SP_hash(row, col) % 2 === 0) {
     const fx = x0 + 4 + (SP_hash(col, row + 3) % 7), fy = y0 + 4 + (SP_hash(col + 5, row) % 5);
-    SP_rect(ctx, C.flower, fx - 1, fy, 3, 1);
-    SP_rect(ctx, C.flower, fx, fy - 1, 1, 3);
+    SP_rect(ctx, C.lantern, fx, fy, 1, 1);
+    SP_rect(ctx, C.flower, fx + 3, fy + 2, 1, 1);
   }
-  if (!N) { SP_rect(ctx, C.outline, x0, y0, 16, 1); SP_rect(ctx, C.planter, x0, y0 + 1, 16, 1); SP_rect(ctx, C['hedge-dark'], x0, y0 + 2, 16, 1); }
-  if (!W) { SP_rect(ctx, C.outline, x0, y0, 1, 16); SP_rect(ctx, C.planter, x0 + 1, y0 + (N ? 0 : 1), 1, 16); }
-  if (!E) { SP_rect(ctx, C.outline, x0 + 15, y0, 1, 16); SP_rect(ctx, C.planter, x0 + 14, y0 + (N ? 0 : 1), 1, 16); }
+  if (!N) { SP_rect(ctx, C.outline, x0, y0, 16, 1); SP_rect(ctx, C['stone-light'], x0, y0 + 1, 16, 1); SP_rect(ctx, C['hedge-dark'], x0, y0 + 2, 16, 1); }
+  if (!W) { SP_rect(ctx, C.outline, x0, y0, 1, 16); SP_rect(ctx, C['stone-light'], x0 + 1, y0 + (N ? 0 : 1), 1, 16); }
+  if (!E) { SP_rect(ctx, C.outline, x0 + 15, y0, 1, 16); SP_rect(ctx, C.stone, x0 + 14, y0 + (N ? 0 : 1), 1, 16); }
   if (!Sd) {
-    SP_rect(ctx, C.planter, x0, y0 + 11, 16, 1);
-    SP_rect(ctx, C['planter-dark'], x0, y0 + 12, 16, 3);
+    SP_rect(ctx, C['stone-light'], x0, y0 + 11, 16, 1);
+    SP_rect(ctx, C.stone, x0, y0 + 12, 16, 3);
+    SP_rect(ctx, C['stone-dark'], x0 + ((x0 >> 4) & 1) * 4 + 3, y0 + 12, 1, 3);
+    SP_rect(ctx, C['stone-dark'], x0 + ((x0 >> 4) & 1) * 4 + 11, y0 + 12, 1, 3);
     SP_rect(ctx, C.outline, x0, y0 + 15, 16, 1);
     if (!W) SP_rect(ctx, C.outline, x0, y0 + 11, 1, 5);
     if (!E) SP_rect(ctx, C.outline, x0 + 15, y0 + 11, 1, 5);
   }
 }
 
-// The paved lot with its walls at (x0, y0), shared by the game and the main-screen preview.
+// The flagstone courtyard with its furniture at (x0, y0), shared by the game and the main-screen preview.
 function SP_lot(ctx, S, w, h, cells, x0, y0) {
   const C = S.C;
-  SP_rect(ctx, C['kerb-shade'], x0 - 2, y0 - 1, w * 16 + 4, h * 16 + 3);
-  SP_rect(ctx, C.kerb, x0 - 1, y0, w * 16 + 2, h * 16 + 1);
+  SP_rect(ctx, C.outline, x0 - 2, y0 - 2, w * 16 + 4, h * 16 + 4);
+  SP_rect(ctx, C['stone-light'], x0 - 1, y0 - 1, w * 16 + 2, h * 16 + 2);
   for (let i = 0; i < w * h; i++) {
-    const cx = x0 + (i % w) * 16, cy = y0 + Math.floor(i / w) * 16;
-    SP_rect(ctx, C['lot-line'], cx, cy, 16, 16);
-    SP_rect(ctx, C.lot, cx, cy, 15, 15);
-    const hsh = SP_hash(i, w);
-    SP_rect(ctx, C['lot-dot'], cx + 2 + (hsh % 10), cy + 2 + ((hsh >> 4) % 10), 1, 1);
-    SP_rect(ctx, C['lot-dot'], cx + 3 + ((hsh >> 8) % 9), cy + 3 + ((hsh >> 12) % 9), 2, 1);
+    const cx = x0 + (i % w) * 16, cy = y0 + Math.floor(i / w) * 16, hs = SP_hash(i, w);
+    SP_rect(ctx, C['flag-line'], cx, cy, 16, 16);
+    SP_rect(ctx, hs % 5 === 0 ? C.flag2 : C.flag, cx, cy, 15, 15);
+    SP_rect(ctx, C['flag-light'], cx, cy, 15, 1);
+    SP_rect(ctx, C['flag-light'], cx, cy, 1, 15);
+    SP_rect(ctx, C['flag-dark'], cx + 3 + (hs % 9), cy + 3 + ((hs >> 4) % 9), 1, 1);
+    SP_rect(ctx, C['flag-dark'], cx + 2 + ((hs >> 8) % 10), cy + 4 + ((hs >> 12) % 8), 2, 1);
+    if (hs % 7 === 0) { SP_rect(ctx, C.moss, cx + 12, cy + 13, 2, 1); SP_rect(ctx, C.moss, cx + 13, cy + 12, 1, 1); }
   }
   for (let i = 0; i < cells.length; i++) if (cells[i] === StopRules.WALL) SP_wall(ctx, S, cells, w, i, x0 + (i % w) * 16, y0 + Math.floor(i / w) * 16);
 }
 
+function SP_lampAt(ctx, S, x, y) {
+  SP_glow(ctx, S.C, x + 4, y + 5, 6);
+  ctx.drawImage(S.furniture.lamp, x, y);
+}
+
 function SP_background(S, g, L, slots, cells) {
-  const C = S.C, bg = SP_canvas(L.bgW, L.bgH), x = bg.getContext('2d');
+  const C = S.C, F = S.furniture, bg = SP_canvas(L.bgW, L.bgH), x = bg.getContext('2d');
   const ox = L.wx, oy = L.wy, W = L.bgW;
-  SP_grass(x, C, 0, 0, W, L.bgH);
-  // far side of the street: a pavement strip with planters when there is room above the road
-  if (oy > 0) {
-    SP_rect(x, C.platform, 0, Math.max(0, oy - 10), W, 10);
-    SP_rect(x, C.kerb, 0, oy - 2, W, 2);
-    if (oy >= 20) for (let xx = ((ox % 40) + 40) % 40 - 8; xx < W; xx += 40) x.drawImage(S.furniture.pot, xx, oy - 18);
-  }
-  // road with lane dashes along the top
-  SP_rect(x, C.road, 0, oy, W, SC_ROAD_H);
-  for (let y = oy; y < oy + SC_ROAD_H; y += 3) for (let xx = (y * 7) % 5; xx < W; xx += 9 + (SP_hash(xx, y) % 5)) SP_rect(x, C['road-dark'], xx, y, 1, 1);
-  for (let xx = ((ox % 11) + 11) % 11 - 11; xx < W; xx += 11) SP_rect(x, C['road-line'], xx, oy + 3, 6, 1);
-  // platform: kerb, paving joints, painted waiting squares, stop sign and bench
-  const py = oy + SC_ROAD_H;
-  SP_rect(x, C.platform, 0, py, W, SC_PLAT_H);
-  SP_rect(x, C.kerb, 0, py, W, 2);
-  SP_rect(x, C['kerb-shade'], 0, py + 2, W, 1);
-  for (let xx = ((ox % 12) + 12) % 12; xx < W; xx += 12) SP_rect(x, C['lot-line'], xx, py + 3, 1, SC_PLAT_H - 3);
-  const padY = oy + Math.round(SC_artY(g, SC_PAD_Z));
-  let padL = Infinity, padR = -Infinity;
-  for (let k = 0; k < slots; k++) {
-    const px = ox + Math.round(SC_artX(g, SC_padX(k, slots)));
-    SP_rect(x, C['pad-edge'], px - 7, padY - 6, 14, 14);
-    SP_rect(x, C.pad, px - 6, padY - 5, 12, 12);
-    padL = Math.min(padL, px - 7);
-    padR = Math.max(padR, px + 7);
-  }
-  if (padL - ox > 12) x.drawImage(S.furniture.sign, ox + 2, py + 2);
-  if (ox + g.worldW - padR > 18) x.drawImage(S.furniture.bench, ox + g.worldW - 17, py + 6);
-  // lot, lamps in the side margins
+  L.stars = [];
+  SP_lawn(x, C, 0, 0, W, L.bgH);
   const lx = ox + g.lotLeft, ly = oy + g.lotTop;
+  if (!g.side) {
+    if (oy > 0) SP_facade(x, S, W, oy, ox + g.worldW / 2, L.stars);
+    SP_cobbles(x, C, 0, oy, W, SC_ROAD_H);
+    SP_rect(x, C['stone-deep'], 0, oy, W, 1);
+    const py = oy + SC_ROAD_H;
+    SP_walk(x, C, 0, py, W, SC_PLAT_H);
+    SP_rect(x, C['stone-light'], 0, py, W, 2);
+    SP_rect(x, C['stone-dark'], 0, py + 2, W, 1);
+    let padL = Infinity, padR = -Infinity;
+    for (let k = 0; k < slots; k++) {
+      const [px, pyy] = g.pad(k, slots);
+      x.drawImage(S.rune, ox + Math.round(px) - 7, oy + pyy + 1);
+      padL = Math.min(padL, ox + px - 7);
+      padR = Math.max(padR, ox + px + 7);
+    }
+    if (padL - ox > 14) x.drawImage(F.sign, ox + 2, py + 2);
+    if (ox + g.worldW - padR > 18) x.drawImage(F.cauldron, ox + g.worldW - 17, py + 6);
+  } else {
+    if (oy > 0) SP_facade(x, S, W, oy, ox + g.worldW / 2, L.stars);
+    SP_rect(x, C['stone-dark'], ox - 1, oy, lx - ox, g.worldH + 1);
+    SP_walk(x, C, ox, oy, lx - 2 - ox, g.worldH);
+    SP_walk(x, C, ox, oy, g.worldW, g.lotTop);
+    SP_cobbles(x, C, ox, oy, SC_SIDE_W - 6, 60);
+    SP_rect(x, C['stone-light'], ox, oy + 60, SC_SIDE_W - 6, 1);
+    SP_rect(x, C['stone-light'], ox + SC_SIDE_W - 6, oy, 1, 61);
+    for (let k = 0; k < slots; k++) {
+      const [px, pyy] = g.pad(k, slots);
+      x.drawImage(S.rune, ox + px - 7, oy + pyy + 1);
+    }
+    if (g.worldH >= 132) x.drawImage(F.sign, ox + 60, oy + g.worldH - 22);
+  }
   SP_lot(x, S, g.w, g.h, cells, lx, ly);
-  if (g.lotLeft >= 9) {
-    x.drawImage(S.furniture.lamp, lx - 9, ly + 4);
-    if (g.h > 4) x.drawImage(S.furniture.lamp, lx + g.w * 16 + 2, ly + Math.min(g.h * 16 - 26, 4 + 16 * 3));
+  const below = oy + g.worldH;
+  if (L.bgH - below >= 14) for (let bx = ((ox % 34) + 34) % 34 - 10; bx < W; bx += 34) x.drawImage(S.bush, bx + (SP_hash(bx, 1) % 6), below + 3 + (SP_hash(1, bx) % 4));
+  if (lx >= 10) {
+    SP_lampAt(x, S, lx - 11, ly + 4);
+    if (g.h > 4) SP_lampAt(x, S, lx + g.w * 16 + 2, ly + Math.min(g.h * 16 - 26, 4 + 16 * 3));
   }
   return bg;
 }
 
 // ---- per-frame drawing ----
-const SP_CONFETTI = (() => {
-  const n = 48, a = new Float32Array(n * 4);
+const SP_BURST = (() => {
+  const n = 40, a = new Float32Array(n * 4);
   let s = 12345;
   const rnd = () => ((s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 4294967296);
-  for (let i = 0; i < n; i++) { a[i * 4] = rnd() * 2 - 1; a[i * 4 + 1] = -90 - rnd() * 120; a[i * 4 + 2] = Math.floor(rnd() * 6); a[i * 4 + 3] = rnd() < 0.4 ? 3 : 2; }
+  for (let i = 0; i < n; i++) {
+    const ang = rnd() * Math.PI * 2, sp = 50 + rnd() * 90;
+    a[i * 4] = Math.cos(ang) * sp; a[i * 4 + 1] = Math.sin(ang) * sp - 30; a[i * 4 + 2] = Math.floor(rnd() * 8); a[i * 4 + 3] = rnd() < 0.5 ? 1 : 0;
+  }
   return a;
 })();
 
-function SP_drawBus(ctx, S, x, y, color, seated, open, wob, wf) {
-  ctx.drawImage(S.bus[color], x, y + wob);
-  const head = S.people[color].head;
-  for (let k = 0; k < seated; k++) ctx.drawImage(head, x + 21 + 11 * k, y + wob + 4);
-  if (open) ctx.drawImage(S.doorOpen, x + 10, y + wob + 4);
-  ctx.drawImage(S.wheel[wf], x + 1, y + 20);
-  ctx.drawImage(S.wheel[wf], x + 43, y + 20);
+// Glowing trail behind a moving coach (dir = -1 trail to the left, 1 to the right, 2 below).
+function SP_trail(ctx, S, x, y, dir, t) {
+  const f = Math.floor(t * 20);
+  for (let i = 0; i < 4; i++) {
+    const px = dir === 2 ? x + 10 + i * 10 : dir > 0 ? x + SC_BUS_W + 1 + i * 5 : x - 4 - i * 5;
+    const py = dir === 2 ? y + SC_BUS_H + 1 + ((f + i * 3) % 5) * 2 : y + 4 + ((f + i * 5) % 7) * 3;
+    ctx.drawImage(S.marker[(f + i) & 1], px - 1, py - 1);
+  }
+}
+
+function SP_drawCoach(ctx, S, x, y, color, seated, open, wf) {
+  ctx.drawImage(S.coach[color], x, y);
+  const head = S.students[color].head;
+  for (let k = 0; k < seated; k++) ctx.drawImage(head, x + 19 + 9 * k, y + 6);
+  if (open) ctx.drawImage(S.doorOpen, x + 9, y + 6);
+  ctx.drawImage(S.wheel[wf], x + 1, y + 18);
+  ctx.drawImage(S.wheel[wf], x + 42, y + 18);
 }
 
 function SP_person(ctx, S, img, X, Y, lit) {
   if (lit) ctx.drawImage(S.ready, X - 6, Y + 3);
   else ctx.drawImage(S.shadow, X - 5, Y + 4);
-  ctx.drawImage(img, X - 6, Y - 10);
+  ctx.drawImage(img, X - 7, Y - 12);
 }
 
 function SP_drawScene(ctx, m, S, L) {
   const g = m.g, sh = m.shown, s = m.state, t = m.clock, tick = Math.floor(t * 5);
   const ox = L.wx, oy = L.wy;
   ctx.drawImage(L.bg, 0, 0);
-  // buses: two queued small ones, the one at the stop (driving in after a departure), the ones leaving
+  for (let i = 0; i < L.stars.length; i += 2) if (((i >> 1) + tick) % 5 === 0) ctx.drawImage(S.marker[1], L.stars[i] - 1, L.stars[i + 1] - 1);
+  // coaches: two queued small ones, the one at the stop (gliding in after a departure), the ones leaving
   let doorOpen = t - m.puffAt < 0.25;
   for (let n = 0; n < m.walkers.length; n++) {
     const wk = m.walkers[n];
@@ -432,39 +731,42 @@ function SP_drawScene(ctx, m, S, L) {
     const u = SC_ease((t - m.busSince) / SC_SLIDE);
     for (let j = 1; j >= 0; j--) {
       if (j >= sh.queue.length) continue;
-      const qx = g.smallX[j + 1] + (g.smallX[j] - g.smallX[j + 1]) * u;
-      ctx.drawImage(S.small[sh.queue[j]], ox + Math.round(qx), oy + 2);
+      const a = g.small[j + 1], b = g.small[j];
+      ctx.drawImage(S.small[sh.queue[j]], ox + Math.round(a[0] + (b[0] - a[0]) * u), oy + Math.round(a[1] + (b[1] - a[1]) * u) + (((tick >> 1) + j) & 1));
     }
-    const from = L.bgW - ox;
-    const bx = Math.round(from + (g.busLeft - from) * u);
-    const still = u >= 1;
-    SP_drawBus(ctx, S, ox + bx, oy + 1, sh.bus.color, sh.bus.seated, still && doorOpen, still ? (tick >> 1) & 1 : 0, still ? 0 : (bx >> 2) & 1);
+    const from = g.side ? -ox - SC_BUS_W - 4 : L.bgW - ox;
+    const bx = Math.round(from + (g.busX - from) * u), still = u >= 1;
+    const by = oy + g.busY + (still ? (tick >> 1) & 1 : 0);
+    if (!still) SP_trail(ctx, S, ox + bx, by, g.side ? -1 : 1, t);
+    SP_drawCoach(ctx, S, ox + bx, by, sh.bus.color, sh.bus.seated, still && doorOpen, still ? 0 : (bx >> 2) & 1);
   }
   for (let n = 0; n < m.outgoing.length; n++) {
     const o = m.outgoing[n];
     if (t < o.t0) continue;
-    const bx = Math.round(g.busLeft - (t - o.t0) ** 2 * 150);
-    SP_drawBus(ctx, S, ox + bx, oy + 1, o.color, 3, false, 0, (bx >> 2) & 1);
+    const d = Math.round((t - o.t0) ** 2 * 150);
+    const bx = ox + g.busX - (g.side ? 0 : d), by = oy + g.busY - (g.side ? d : 0);
+    SP_trail(ctx, S, bx, by, g.side ? 2 : 1, t);
+    SP_drawCoach(ctx, S, bx, by, o.color, 3, false, (d >> 2) & 1);
   }
-  // waiting pads
-  const padY = oy + Math.round(SC_artY(g, SC_PAD_Z));
+  // students waiting on the rune circles
   for (let k = 0; k < sh.waiting.length; k++) {
-    const P = S.people[sh.waiting[k]];
-    SP_person(ctx, S, P.idle[((tick >> 1) + k) & 1], ox + Math.round(SC_artX(g, SC_padX(k, sh.slots))), padY, false);
+    const P = S.students[sh.waiting[k]], [px, py] = g.pad(k, sh.slots);
+    SP_person(ctx, S, P.idle[((tick >> 1) + k) & 1], ox + Math.round(px), oy + py, false);
   }
-  // the lot, back row first
+  // the courtyard, back row first
   for (let i = 0; i < s.cells.length; i++) {
     const v = s.cells[i];
     if (v < 1 || v > 6) continue;
     let X = ox + g.lotLeft + (i % g.w) * 16 + 8;
     const Y = oy + g.lotTop + Math.floor(i / g.w) * 16 + 8;
     if (i === m.shake && t - m.shakeAt < SC_SHAKE) X += Math.round(Math.sin((t - m.shakeAt) * 55) * 1.6);
-    if (s.hidden[i]) { SP_person(ctx, S, S.hidden, X, Y, false); continue; }
+    if (s.hidden[i]) { SP_person(ctx, S, S.hidden[SP_hash(i, 3) & 1], X, Y, false); continue; }
     const lit = m.tapSet[i] === 1;
     const f = lit ? (tick + i) & 1 : 0;
-    SP_person(ctx, S, S.people[v].idle[f], X, Y - (lit && f === 0 ? 1 : 0), lit);
+    SP_person(ctx, S, S.students[v].idle[f], X, Y - (lit && f === 0 ? 1 : 0), lit);
+    if (lit) ctx.drawImage(S.marker[((tick >> 1) + i) & 1], X + 4, Y - 10);
   }
-  // walkers
+  // walkers face the way they go
   for (let n = 0; n < m.walkers.length; n++) {
     const wk = m.walkers[n];
     const u = Math.min(1, Math.max(0, (t - wk.t0) / Math.max(1e-3, wk.t1 - wk.t0)));
@@ -472,32 +774,45 @@ function SP_drawScene(ctx, m, S, L) {
     let k = 1;
     while (k < wk.lens.length - 1 && wk.lens[k] < d) k++;
     const seg = wk.lens[k] - wk.lens[k - 1] || 1, f = Math.min(1, Math.max(0, (d - wk.lens[k - 1]) / seg));
-    const x = wk.pts[2 * k - 2] + (wk.pts[2 * k] - wk.pts[2 * k - 2]) * f;
-    const z = wk.pts[2 * k - 1] + (wk.pts[2 * k + 1] - wk.pts[2 * k - 1]) * f;
-    const P = S.people[wk.color];
-    const X = ox + Math.round(SC_artX(g, x)), Y = oy + Math.round(SC_artY(g, z));
+    const dx = wk.pts[2 * k] - wk.pts[2 * k - 2], dy = wk.pts[2 * k + 1] - wk.pts[2 * k - 1];
+    const X = ox + Math.round(wk.pts[2 * k - 2] + dx * f), Y = oy + Math.round(wk.pts[2 * k - 1] + dy * f);
+    const P = S.students[wk.color];
     if (wk.onBus && u > 0.82) {
-      SP_person(ctx, S, P.hop, X, Y - Math.round(Math.sin(((u - 0.82) / 0.18) * Math.PI) * 5), false);
+      const hy = Y - Math.round(Math.sin(((u - 0.82) / 0.18) * Math.PI) * 5);
+      SP_person(ctx, S, P.hop, X, hy, false);
+      ctx.drawImage(S.marker[0], X + 5, hy - 13);
+      ctx.drawImage(S.marker[1], X - 8, hy - 9);
     } else {
-      const fr = Math.floor(d * 2.5) & 3;
-      SP_person(ctx, S, P.walk[fr], X, Y - (fr & 1), false);
+      const fr = Math.floor(d / 6.4) & 3;
+      const set = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? P.walk.left : P.walk.right) : dy < 0 ? P.walk.back : P.walk.front;
+      SP_person(ctx, S, set[fr], X, Y - (fr & 1), false);
     }
   }
-  // effects: boarding puff, "!" over a blocked passenger, confetti on a win
+  // effects: star sparkle when boarding, "!" over a blocked student, grey puff on a failure, stars and lanterns on a win
   if (t - m.puffAt < SC_PUFF) {
     const f = Math.min(2, Math.floor(((t - m.puffAt) / SC_PUFF) * 3));
-    ctx.drawImage(S.puff[f], ox + g.busLeft + SC_DOOR_COL - 4, oy + 12);
+    ctx.drawImage(S.sparkle[f], ox + g.busX + SC_DOOR_COL - 4, oy + g.busY + 10);
+  }
+  if (t - m.failAt < SC_FAIL) {
+    const f = Math.min(2, Math.floor(((t - m.failAt) / SC_FAIL) * 3));
+    ctx.drawImage(S.smoke[f], ox + Math.round(m.failX) - 4, oy + m.failY - 8);
   }
   if (m.shake >= 0 && t - m.shakeAt < SC_BUBBLE && StopRules.isPassenger(s.cells[m.shake])) {
-    ctx.drawImage(S.bubble, ox + g.lotLeft + (m.shake % g.w) * 16 + 5, oy + g.lotTop + Math.floor(m.shake / g.w) * 16 - 12);
+    ctx.drawImage(S.bubble, ox + g.lotLeft + (m.shake % g.w) * 16 + 5, oy + g.lotTop + Math.floor(m.shake / g.w) * 16 - 14);
   }
   const ct = t - m.cheerAt;
   if (ct >= 0 && ct < SC_CHEER) {
-    const cx = ox + g.worldW / 2, cy = oy + g.lotTop;
-    for (let i = 0; i < SP_CONFETTI.length; i += 4) {
-      const px = cx + SP_CONFETTI[i] * 110 * ct, py = cy + SP_CONFETTI[i + 1] * ct + 160 * ct * ct;
-      ctx.fillStyle = S.confetti[SP_CONFETTI[i + 2]];
-      ctx.fillRect(Math.round(px), Math.round(py), SP_CONFETTI[i + 3], 2);
+    const cx = ox + g.lotLeft + g.w * 8, cy = oy + g.lotTop + g.h * 8, lotW = g.w * 16, lotH = g.h * 16;
+    for (let i = 0; i < 7; i++) {
+      const lxp = ox + g.lotLeft + Math.round(((i + 0.5) / 7) * lotW + Math.sin(ct * 4 + i) * 2) - 2;
+      const lyp = oy + g.lotTop + lotH - 12 - Math.round(ct * (60 + (i % 4) * 9)) - (i % 3) * 16;
+      SP_glow(ctx, S.C, lxp + 2, lyp + 4, 6);
+      ctx.drawImage(S.lanternFly, lxp, lyp);
+    }
+    for (let i = 0; i < SP_BURST.length; i += 4) {
+      const px = cx + SP_BURST[i] * ct, py = cy + SP_BURST[i + 1] * ct + 40 * ct * ct;
+      if (SP_BURST[i + 3]) ctx.drawImage((i & 4 ? S.bigStars : S.stars)[SP_BURST[i + 2]], Math.round(px) - 2, Math.round(py) - 2);
+      else { ctx.fillStyle = S.C.sparkle; ctx.fillRect(Math.round(px), Math.round(py), 1, 1); }
     }
   }
 }
@@ -505,11 +820,13 @@ function SP_drawScene(ctx, m, S, L) {
 function SP_layout(g, Wd, Hd) {
   const k = Math.max(1, Math.floor(Math.min(Wd / g.worldW, Hd / g.worldH)));
   const bgW = Math.ceil(Wd / k), bgH = Math.ceil(Hd / k);
-  return { k, bgW, bgH, wx: Math.floor((bgW - g.worldW) / 2), wy: Math.floor((bgH - g.worldH) / 2), bg: null, bgKey: '' };
+  return { k, bgW, bgH, wx: Math.floor((bgW - g.worldW) / 2), wy: Math.floor((bgH - g.worldH) * 0.62), bg: null, bgKey: '', stars: [] };
 }
 
-function StopPixel({ modelRef, width, height, apiRef }) {
+function StopPixel({ modelRef, width, height, apiRef, side = false }) {
   const ref = React.useRef(null);
+  const sideRef = React.useRef(side);
+  sideRef.current = side;
   React.useEffect(() => {
     const canvas = ref.current, ctx = canvas.getContext('2d');
     const S = SP_sprites();
@@ -518,13 +835,15 @@ function StopPixel({ modelRef, width, height, apiRef }) {
       raf = requestAnimationFrame(draw);
       const m = modelRef.current;
       if (!m) return;
+      SC_setSide(m, sideRef.current);
       SC_advance(m, last === null ? 0 : now - last);
       last = now;
       const dpr = Math.min(window.devicePixelRatio || 1, 3);
       const W = canvas.clientWidth, H = canvas.clientHeight, Wd = Math.round(W * dpr), Hd = Math.round(H * dpr);
       let fresh = false;
-      if (Wd + 'x' + Hd !== sizeKey) {
-        sizeKey = Wd + 'x' + Hd;
+      const key = Wd + 'x' + Hd + (m.g.side ? 's' : 't');
+      if (key !== sizeKey) {
+        sizeKey = key;
         canvas.width = Wd;
         canvas.height = Hd;
         L = SP_layout(m.g, Wd, Hd);
@@ -542,7 +861,7 @@ function StopPixel({ modelRef, width, height, apiRef }) {
     const toArt = r => canvas.width / r.width / L.k;
     apiRef.current = {
       kind: 'pixel',
-      // the passenger whose cell is under the point
+      // the student whose cell is under the point
       pick(cx, cy) {
         if (!L) return -1;
         const g = modelRef.current.g, r = canvas.getBoundingClientRect(), f = toArt(r);
@@ -559,28 +878,33 @@ function StopPixel({ modelRef, width, height, apiRef }) {
         if (!L) return null;
         const m = modelRef.current, g = m.g, r = canvas.getBoundingClientRect(), f = toArt(r);
         const box = (x0, y0, x1, y1) => ({ left: r.left + (L.wx + x0) / f, top: r.top + (L.wy + y0) / f, right: r.left + (L.wx + x1) / f, bottom: r.top + (L.wy + y1) / f });
-        const n = m.shown.slots, py = SC_artY(g, SC_PAD_Z);
+        const n = m.shown.slots;
+        let l = Infinity, tp = Infinity, rt = -Infinity, bt = -Infinity;
+        for (let k = 0; k < n; k++) {
+          const [px, py] = g.pad(k, n);
+          l = Math.min(l, px - 7); rt = Math.max(rt, px + 7); tp = Math.min(tp, py - 16); bt = Math.max(bt, py + 8);
+        }
         return {
-          bus: box(g.busLeft, 1, g.smallX[1] + SC_SMALL_W, SC_ROAD_H),
-          slots: box(SC_artX(g, SC_padX(0, n)) - 7, py - 16, SC_artX(g, SC_padX(n - 1, n)) + 7, py + 8),
+          bus: box(g.busX, g.busY, Math.max(g.busX + SC_BUS_W, g.small[1][0] + SC_SMALL_W), Math.max(g.busY + SC_BUS_H, g.small[1][1] + SC_SMALL_H)),
+          slots: box(l, tp, rt, bt),
           lot: box(g.lotLeft, g.lotTop, g.lotLeft + g.w * 16, g.lotTop + g.h * 16),
         };
       },
-      scale() { const r = canvas.getBoundingClientRect(); return L && { k: L.k, css: L.k * r.width / canvas.width }; },
+      scale() { const r = canvas.getBoundingClientRect(); return L && { k: L.k, css: L.k * r.width / canvas.width, side: modelRef.current.g.side }; },
     };
     return () => { cancelAnimationFrame(raf); apiRef.current = null; };
   }, []);
   return <canvas ref={ref} data-stop-canvas style={{ display: 'block', width, height, touchAction: 'manipulation', imageRendering: 'pixelated' }} />;
 }
 
-// Small still picture of a stage's lot for the main screen, drawn with the same sprites at 1 art pixel per device pixel or more.
+// Small still picture of a stage's courtyard for the main screen, drawn with the same sprites at 1 art pixel per device pixel or more.
 function StopPreview({ level, size = 132 }) {
   const ref = React.useRef(null);
   React.useEffect(() => {
     const canvas = ref.current;
     const S = SP_sprites();
     const lv = StopLevel.makeLevel(level);
-    const aw = lv.w * 16 + 4, ah = lv.h * 16 + 4;
+    const aw = lv.w * 16 + 6, ah = lv.h * 16 + 10;
     const dpr = window.devicePixelRatio || 1;
     const k = Math.max(1, Math.floor((size * dpr) / Math.max(aw, ah)));
     canvas.width = aw * k;
@@ -588,11 +912,11 @@ function StopPreview({ level, size = 132 }) {
     canvas.style.width = (aw * k) / dpr + 'px';
     canvas.style.height = (ah * k) / dpr + 'px';
     const art = SP_canvas(aw, ah), x = art.getContext('2d');
-    SP_grass(x, S.C, 0, 0, aw, ah);
-    SP_lot(x, S, lv.w, lv.h, lv.cells, 2, 2);
+    SP_lawn(x, S.C, 0, 0, aw, ah);
+    SP_lot(x, S, lv.w, lv.h, lv.cells, 3, 7);
     lv.cells.forEach((v, i) => {
       if (!StopRules.isPassenger(v)) return;
-      SP_person(x, S, lv.hidden[i] ? S.hidden : S.people[v].idle[0], 2 + (i % lv.w) * 16 + 8, 2 + Math.floor(i / lv.w) * 16 + 8, false);
+      SP_person(x, S, lv.hidden[i] ? S.hidden[SP_hash(i, 3) & 1] : S.students[v].idle[0], 3 + (i % lv.w) * 16 + 8, 7 + Math.floor(i / lv.w) * 16 + 8, false);
     });
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
@@ -601,4 +925,6 @@ function StopPreview({ level, size = 132 }) {
   return <canvas ref={ref} data-preview aria-label={`스테이지 ${level} 미리 보기`} style={{ display: 'block', borderRadius: 8, imageRendering: 'pixelated' }} />;
 }
 
-Object.assign(window, { StopPixel, StopPreview, SP_sprites, SP_drawScene, SP_layout, SP_background, SP_lot, SP_person, SP_drawBus, SP_canvas, SP_HATS, SP_BASE });
+Object.assign(window, {
+  StopPixel, StopPreview, SP_sprites, SP_drawScene, SP_layout, SP_background, SP_lot, SP_person, SP_drawCoach, SP_canvas, SP_GEAR, SP_FRONT,
+});

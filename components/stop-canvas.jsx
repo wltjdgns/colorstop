@@ -1,67 +1,66 @@
 // View model for the pixel scene: the rules state changes at once on every tap, the picture catches up.
-// World units: one cell = 1 (16 art pixels), x to the right from the lot centre, z down the screen.
-// Lot rows sit at z = 0..h-1; above the lot are the platform (waiting pads) and the road (buses).
+// Everything is in art pixels (one cell = 16). Two layouts: the carriage lane above the courtyard, or (wide screens)
+// a lane-and-rune column to the left of it so the courtyard gets the full height.
 const SC_CELL = 16;
 const SC_ROAD_H = 30;
 const SC_PLAT_H = 24;
 const SC_BUS_W = 54;
 const SC_BUS_H = 28;
 const SC_SMALL_W = 30;
-const SC_DOOR_COL = 14;
-const SC_SPEED = 9;
+const SC_SMALL_H = 26;
+const SC_DOOR_COL = 12;
+const SC_SIDE_W = 78;
+const SC_SPEED = 9 * SC_CELL;
 const SC_GAP = 0.08;
-const SC_PAD_Z = -1.3125;
-const SC_DOOR_Z = -2.25;
-const SC_EXIT_Z = -0.875;
-const SC_PAD_STEP = 1.125;
 const SC_SLIDE = 0.6;
 const SC_SHAKE = 0.35;
 const SC_BUBBLE = 0.8;
 const SC_PUFF = 0.3;
 const SC_CHEER = 1.2;
+const SC_FAIL = 0.45;
 const SC_OUT = 1.2;
 
-// Static layout of a w x h board in art pixels (world-local).
-function SC_geometry(w, h) {
-  const worldW = Math.max(w * SC_CELL + 16, 140);
-  const lotLeft = (worldW - w * SC_CELL) / 2;
-  const lotTop = SC_ROAD_H + SC_PLAT_H;
-  const busLeft = 4;
-  const slot1 = busLeft + SC_BUS_W + 4;
-  const g = {
-    w, h, worldW, worldH: lotTop + h * SC_CELL + 6, lotLeft, lotTop, busLeft,
-    smallX: [slot1, slot1 + SC_SMALL_W + 3, slot1 + 2 * (SC_SMALL_W + 3)],
-    cx0: lotLeft + w * SC_CELL / 2,
+// Static layout of a w x h board (world-local art pixels).
+function SC_geometry(w, h, side = false) {
+  const lotW = w * SC_CELL, lotH = h * SC_CELL;
+  if (side) {
+    const lotLeft = SC_SIDE_W + 6, lotTop = 9;
+    return {
+      w, h, side, lotLeft, lotTop, worldW: lotLeft + lotW + 6, worldH: Math.max(lotTop + lotH + 3, 132),
+      busX: 4, busY: 1, small: [[4, 32], [37, 32], [37, 60]], door: [4 + SC_DOOR_COL, 27], exitY: lotTop - 2, laneX: lotLeft - 7,
+      pad: (k, n) => [14 + 22 * (k % 3), 78 + 24 * Math.floor(k / 3)],
+    };
+  }
+  const worldW = Math.max(lotW + 16, 140), lotLeft = (worldW - lotW) / 2, lotTop = SC_ROAD_H + SC_PLAT_H, cx = lotLeft + lotW / 2;
+  const s1 = 4 + SC_BUS_W + 4;
+  return {
+    w, h, side, lotLeft, lotTop, worldW, worldH: lotTop + lotH + 6,
+    busX: 4, busY: 1, small: [[s1, 2], [s1 + 33, 2], [s1 + 66, 2]], door: [4 + SC_DOOR_COL, 26], exitY: lotTop - 6, laneX: null,
+    pad: (k, n) => [cx + (k - (n - 1) / 2) * 18, lotTop - 13],
   };
-  g.doorX = (busLeft + SC_DOOR_COL - g.cx0) / SC_CELL;
-  return g;
 }
-const SC_cellX = (g, i) => (i % g.w) - (g.w - 1) / 2;
-const SC_cellZ = (g, i) => Math.floor(i / g.w);
-const SC_padX = (k, slots) => (k - (slots - 1) / 2) * SC_PAD_STEP;
-const SC_artX = (g, x) => g.cx0 + x * SC_CELL;
-const SC_artY = (g, z) => g.lotTop + SC_CELL / 2 + z * SC_CELL;
+const SC_cellXY = (g, i) => [g.lotLeft + (i % g.w) * SC_CELL + 8, g.lotTop + Math.floor(i / g.w) * SC_CELL + 8];
 
 function SC_model(state) {
   return {
     g: SC_geometry(state.w, state.h), state, shown: state, clock: 0, walkers: [], outgoing: [], arrive: 0, busSince: -10,
-    shake: -1, shakeAt: -10, puffAt: -10, cheerAt: -10, tapSrc: null, tapSet: new Uint8Array(state.w * state.h),
+    shake: -1, shakeAt: -10, puffAt: -10, cheerAt: -10, failAt: -10, failX: 0, failY: 0, tapSrc: null, tapSet: new Uint8Array(state.w * state.h),
   };
 }
 
 const SC_ease = u => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 
-// A tap: the passenger walks its exit path, then to the bus door or a waiting pad. Arrivals keep tap order.
+// A tap: the student walks its exit path, then to the carriage door or a rune circle. Arrivals keep tap order.
 function SC_tap(m, before, after) {
   const g = m.g, idx = after.lastMove.idx;
   const cells = StopRules.path(before, idx);
   const pts = [];
-  for (const c of cells) pts.push(SC_cellX(g, c), SC_cellZ(g, c));
-  pts.push(SC_cellX(g, cells.length ? cells[cells.length - 1] : idx), SC_EXIT_Z);
+  for (const c of cells) pts.push(...SC_cellXY(g, c));
+  pts.push(SC_cellXY(g, cells.length ? cells[cells.length - 1] : idx)[0], g.exitY);
   const to = after.lastMove.to;
-  if (to === 'bus') pts.push(g.doorX, SC_DOOR_Z);
-  else if (to === 'wait') pts.push(SC_padX(after.waiting.length - 1, after.slots), SC_PAD_Z);
-  else pts.push(SC_padX(after.slots, after.slots), SC_PAD_Z);
+  const dest = to === 'bus' ? g.door : g.pad(to === 'wait' ? after.waiting.length - 1 : after.slots, after.slots);
+  if (g.side) pts.push(g.laneX, g.exitY, g.laneX, dest[1]);
+  pts.push(dest[0], dest[1]);
   let len = 0;
   const lens = [0];
   for (let k = 2; k < pts.length; k += 2) { len += Math.hypot(pts[k] - pts[k - 2], pts[k + 1] - pts[k - 1]); lens.push(len); }
@@ -78,6 +77,13 @@ function SC_reset(m, state) {
   m.walkers.length = 0;
   m.outgoing.length = 0;
   m.arrive = m.clock;
+}
+
+// Switch between the lane-above and lane-beside layouts (snaps anything in flight).
+function SC_setSide(m, side) {
+  if (m.g.side === side) return;
+  m.g = SC_geometry(m.state.w, m.state.h, side);
+  SC_reset(m, m.state);
 }
 
 function SC_shakeAt(m, idx) { m.shake = idx; m.shakeAt = m.clock; }
@@ -98,6 +104,7 @@ function SC_advance(m, dtMs) {
   while (m.walkers.length && m.walkers[0].t1 <= m.clock) {
     const wk = m.walkers.shift();
     if (wk.onBus) m.puffAt = m.clock;
+    else if (wk.after.status === 'lost') { m.failAt = m.clock; m.failX = wk.pts[wk.pts.length - 2]; m.failY = wk.pts[wk.pts.length - 1]; }
     SC_show(m, wk.after);
   }
   while (m.outgoing.length && m.clock - m.outgoing[0].t0 > SC_OUT) m.outgoing.shift();
@@ -108,12 +115,12 @@ function SC_advance(m, dtMs) {
   }
 }
 
-const SC_idle = m => !m.walkers.length && !m.outgoing.length && m.clock - m.busSince > SC_SLIDE && m.clock - m.cheerAt > SC_CHEER;
+const SC_idle = m => !m.walkers.length && !m.outgoing.length && m.clock - m.busSince > SC_SLIDE && m.clock - m.cheerAt > SC_CHEER && m.clock - m.failAt > SC_FAIL;
 
 // Anything moving faster than the idle bob needs a redraw every frame.
 const SC_busy = m => !SC_idle(m) || m.clock - m.puffAt < SC_PUFF || m.clock - m.shakeAt < SC_BUBBLE;
 
 Object.assign(window, {
-  SC_CELL, SC_ROAD_H, SC_PLAT_H, SC_BUS_W, SC_BUS_H, SC_SMALL_W, SC_DOOR_COL, SC_PAD_Z, SC_DOOR_Z, SC_SLIDE, SC_SHAKE, SC_BUBBLE, SC_PUFF, SC_CHEER,
-  SC_geometry, SC_cellX, SC_cellZ, SC_padX, SC_artX, SC_artY, SC_model, SC_ease, SC_tap, SC_reset, SC_shakeAt, SC_advance, SC_idle, SC_busy,
+  SC_CELL, SC_ROAD_H, SC_PLAT_H, SC_BUS_W, SC_BUS_H, SC_SMALL_W, SC_SMALL_H, SC_DOOR_COL, SC_SIDE_W, SC_SLIDE, SC_SHAKE, SC_BUBBLE, SC_PUFF, SC_CHEER, SC_FAIL,
+  SC_geometry, SC_cellXY, SC_model, SC_ease, SC_tap, SC_reset, SC_setSide, SC_shakeAt, SC_advance, SC_idle, SC_busy,
 });

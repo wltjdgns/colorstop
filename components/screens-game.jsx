@@ -135,7 +135,7 @@ function GameScreen({ level = 1, onFinish, onQuit }) {
       }
       if (next === cur) {
         Coins.earn(price, 'colorstop-refund');
-        if (item === 'shuffle' && mountedRef.current) flash(setHint, '지금은 바꿀 수 있는 버스 순서가 없어요', GS_HINT_MS);
+        if (item === 'shuffle' && mountedRef.current) flash(setHint, '지금은 바꿀 수 있는 마차 순서가 없어요', GS_HINT_MS);
         return;
       }
       helpedRef.current = true;
@@ -156,32 +156,50 @@ function GameScreen({ level = 1, onFinish, onQuit }) {
     <div data-controls style={{ display: 'flex', flexDirection: wide ? 'column' : 'row', gap: 8, width: '100%' }}>
       <GS_Help item="slot" label="대기 칸 +1" disabled={blocked || state.extraSlot || coins < GS_PRICES.slot} onClick={() => buyHelp('slot')} />
       <GS_Help item="undo" label="되돌리기" disabled={blocked || !state.prev || coins < GS_PRICES.undo} onClick={() => buyHelp('undo')} />
-      <GS_Help item="shuffle" label="버스 섞기" disabled={blocked || state.shuffled || new Set(state.queue).size < 2 || coins < GS_PRICES.shuffle} onClick={() => buyHelp('shuffle')} />
+      <GS_Help item="shuffle" label="마차 섞기" disabled={blocked || state.shuffled || new Set(state.queue).size < 2 || coins < GS_PRICES.shuffle} onClick={() => buyHelp('shuffle')} />
     </div>
   );
 
+  const header = (
+    <>
+      <span data-hud="stage" style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 17, color: 'var(--ink)', whiteSpace: 'nowrap' }}>스테이지 {level}</span>
+      <CoinPill />
+      <span style={{ flex: 1 }} />
+      <button style={{ ...GS_button, padding: '0 12px' }} onClick={quit}>나가기</button>
+    </>
+  );
+  const status = (
+    <div data-hud="status" aria-live="polite" style={{ flexShrink: 0, textAlign: 'center', fontSize: 13, color: 'var(--ink-soft)', fontVariantNumeric: 'tabular-nums', padding: wide ? 0 : '0 10px 4px' }}>
+      마차 {bus ? bus.seated : 3}/3 · 대기 칸 {state.waiting.length}/{state.slots} · 남은 학생 {state.left}
+    </div>
+  );
+  const area = (
+    <div ref={areaRef} data-game-area onClick={onAreaClick} style={{ position: 'relative', flex: 1, minHeight: 0, minWidth: 0, overflow: 'hidden' }}>
+      {size.w > 0 && size.h > 0 && <StopPixel modelRef={modelRef} apiRef={apiRef} width={size.w} height={size.h} side={wide} />}
+      {(hint || note) && (
+        <div data-hint style={{ position: 'absolute', left: 0, right: 0, bottom: 8, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: '0 12px', pointerEvents: 'none' }}>
+          {hint && <p style={GS_toast}>{hint}</p>}
+          {note && <p data-note="coin-failed" style={{ ...GS_toast, background: 'var(--danger)' }}>{note}</p>}
+        </div>
+      )}
+    </div>
+  );
+
+  // Wide screens: the courtyard takes the full height and the header, status and helps share one side column.
+  // The area keeps its place in the tree in both layouts so the canvas is never remounted.
   return (
     <div ref={rootRef} style={{ height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--paper)', fontFamily: 'var(--font-body)', overflow: 'hidden' }}>
-      <div style={{ flexShrink: 0, width: '100%', maxWidth: wide ? 'none' : 560, margin: '0 auto', boxSizing: 'border-box', padding: '8px 10px 4px', display: 'flex', alignItems: 'center', gap: 6 }}>
-        <span data-hud="stage" style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 17, color: 'var(--ink)', whiteSpace: 'nowrap' }}>스테이지 {level}</span>
-        <CoinPill />
-        <span style={{ flex: 1 }} />
-        <button style={{ ...GS_button, padding: '0 12px' }} onClick={quit}>나가기</button>
-      </div>
-      <div data-hud="status" aria-live="polite" style={{ flexShrink: 0, textAlign: 'center', fontSize: 13, color: 'var(--ink-soft)', fontVariantNumeric: 'tabular-nums', padding: '0 10px 4px' }}>
-        버스 {bus ? bus.seated : 3}/3 · 대기 칸 {state.waiting.length}/{state.slots} · 남은 승객 {state.left}
-      </div>
-      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: wide ? 'row' : 'column', gap: wide ? 16 : 8, padding: wide ? '0 16px 12px' : '0 12px 12px', width: '100%', maxWidth: wide ? 'none' : 560, margin: '0 auto', boxSizing: 'border-box' }}>
-        <div ref={areaRef} data-game-area onClick={onAreaClick} style={{ position: 'relative', flex: 1, minHeight: 0, minWidth: 0, overflow: 'hidden' }}>
-          {size.w > 0 && size.h > 0 && <StopPixel modelRef={modelRef} apiRef={apiRef} width={size.w} height={size.h} />}
-          {(hint || note) && (
-            <div data-hint style={{ position: 'absolute', left: 0, right: 0, bottom: 8, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: '0 12px', pointerEvents: 'none' }}>
-              {hint && <p style={GS_toast}>{hint}</p>}
-              {note && <p data-note="coin-failed" style={{ ...GS_toast, background: 'var(--danger)' }}>{note}</p>}
-            </div>
-          )}
+      {!wide && (
+        <div style={{ flexShrink: 0, width: '100%', maxWidth: 560, margin: '0 auto', boxSizing: 'border-box', padding: '8px 10px 4px', display: 'flex', alignItems: 'center', gap: 6 }}>
+          {header}
         </div>
-        <div style={{ flexShrink: 0, width: wide ? 'min(220px, 32%)' : '100%', display: 'flex', alignItems: 'center' }}>
+      )}
+      {!wide && status}
+      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: wide ? 'row' : 'column', gap: wide ? 16 : 8, padding: wide ? '5px 16px' : '0 12px 12px', width: '100%', maxWidth: wide ? 'none' : 560, margin: '0 auto', boxSizing: 'border-box' }}>
+        {area}
+        <div style={{ flexShrink: 0, width: wide ? 'min(220px, 32%)' : '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 8, minHeight: 0 }}>
+          {wide && <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>{header}</div>}
+          {wide && status}
           {controls}
         </div>
       </div>
