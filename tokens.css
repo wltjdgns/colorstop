@@ -1,0 +1,55 @@
+/* 색깔 정류장 — 밝은 크림색 길, 선명한 옷 여섯 색, 색마다 다른 모자 */
+
+:root {
+  --paper:       #FFF3D6;
+  --paper-warm:  #FFFAEE;
+  --paper-dark:  #F3E1B5;
+  --hairline:    #D9C08E;
+
+  --ink:         #2A2118;
+  --ink-soft:    #4E4030;
+  --ink-mute:    #75644E;
+
+  --accent:      #1E7A78;
+  --accent-ink:  #FFFFFF;
+  --good:        #1E7F45;
+  --danger:      #C0392B;
+  --coin:        #E3A92F;
+  --label-bg:    #2A2118;
+  --label-ink:   #FFFFFF;
+
+  /* 정류장과 주차장 */
+  --lot:         #FBEBC7;
+  --lot-line:    #E7CF9C;
+  --wall:        #9C8668;
+  --wall-top:    #B8A283;
+  --platform:    #F2DDB0;
+  --road:        #C9C2B4;
+  --road-line:   #FFFFFF;
+  --pad:         #FFF8E6;
+  --pad-edge:    #C9AE78;
+  --seat:        #FFF8E6;
+  --window:      #3B4A57;
+  --wheel:       #2F2A26;
+  --light-sky:   #FFF6E0;
+  --light-ground:#B59E78;
+  --light-sun:   #FFFFFF;
+
+  /* 사람 */
+  --skin:        #F2C9A0;
+  --hat:         #2A2118;
+  --hidden:      #A7A29A;
+  --mark:        #FFFFFF;
+
+  /* 옷 색 1~6 (모자: 고깔, 네모, 방울, 원통, 고리, 마름모) */
+  --shirt-1: #E8414F;
+  --shirt-2: #F39B1F;
+  --shirt-3: #2EA866;
+  --shirt-4: #3568E0;
+  --shirt-5: #9050E6;
+  --shirt-6: #F06BB2;
+
+  --font-display: "IBM Plex Sans KR", "Pretendard", sans-serif;
+  --font-body:    "IBM Plex Sans KR", "Pretendard", sans-serif;
+  --font-num:     "IBM Plex Sans KR", "Pretendard", sans-serif;
+}
