@@ -35,7 +35,6 @@ function GameScreen({ level = 1, onFinish, onQuit }) {
   const [spending, setSpending] = React.useState(false);
   const [hint, setHint] = React.useState(null);
   const [note, setNote] = React.useState(null);
-  const [view, setView] = React.useState(() => (SS_canUse3D() ? '3d' : '2d'));
   const [size, setSize] = React.useState({ w: 0, h: 0 });
   const [wide, setWide] = React.useState(false);
   const spendingRef = React.useRef(false);
@@ -47,7 +46,6 @@ function GameScreen({ level = 1, onFinish, onQuit }) {
   const rootRef = React.useRef(null);
   const areaRef = React.useRef(null);
   const coins = useCoins();
-  const use2D = React.useCallback(() => { SC_reset(modelRef.current, simRef.current); setView('2d'); }, []);
 
   const timers = React.useRef({}).current;
   const flash = (setter, text, ms) => { clearTimeout(timers[ms]); setter(text); timers[ms] = setTimeout(() => mountedRef.current && setter(null), ms); };
@@ -175,11 +173,7 @@ function GameScreen({ level = 1, onFinish, onQuit }) {
       </div>
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: wide ? 'row' : 'column', gap: wide ? 16 : 8, padding: wide ? '0 16px 12px' : '0 12px 12px', width: '100%', maxWidth: wide ? 'none' : 560, margin: '0 auto', boxSizing: 'border-box' }}>
         <div ref={areaRef} data-game-area onClick={onAreaClick} style={{ position: 'relative', flex: 1, minHeight: 0, minWidth: 0, overflow: 'hidden' }}>
-          {size.w > 0 && size.h > 0 && (
-            view === '3d'
-              ? <StopScene modelRef={modelRef} apiRef={apiRef} width={size.w} height={size.h} onFail={use2D} />
-              : <StopCanvas modelRef={modelRef} apiRef={apiRef} width={size.w} height={size.h} />
-          )}
+          {size.w > 0 && size.h > 0 && <StopPixel modelRef={modelRef} apiRef={apiRef} width={size.w} height={size.h} />}
           {(hint || note) && (
             <div data-hint style={{ position: 'absolute', left: 0, right: 0, bottom: 8, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: '0 12px', pointerEvents: 'none' }}>
               {hint && <p style={GS_toast}>{hint}</p>}

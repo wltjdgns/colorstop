@@ -18,30 +18,60 @@
   --label-bg:    #2A2118;
   --label-ink:   #FFFFFF;
 
-  /* 정류장과 주차장 */
-  --lot:         #FBEBC7;
-  --lot-line:    #E7CF9C;
-  --wall:        #9C8668;
-  --wall-top:    #B8A283;
+  /* 픽셀 아트 장면: 정류장과 광장 */
+  --outline:     #3A2A2E;
+  --white:       #FFFDF5;
+  --shadow:      rgba(58, 42, 46, 0.22);
+  --ready:       #FFF0A0;
+  --lot:         #F8E6C0;
+  --lot-line:    #E3C994;
+  --lot-dot:     #FDF1D6;
+  --road:        #8F8780;
+  --road-dark:   #7E766F;
+  --road-line:   #FFF3D0;
+  --kerb:        #EFDDB6;
+  --kerb-shade:  #C9B285;
   --platform:    #F2DDB0;
-  --road:        #C9C2B4;
-  --road-line:   #FFFFFF;
   --pad:         #FFF8E6;
-  --pad-edge:    #C9AE78;
-  --seat:        #FFF8E6;
-  --window:      #3B4A57;
-  --wheel:       #2F2A26;
-  --light-sky:   #FFF6E0;
-  --light-ground:#B59E78;
-  --light-sun:   #FFFFFF;
+  --pad-edge:    #E0A93C;
+  --grass:       #BFD39A;
+  --grass-dark:  #9CB777;
+  --grass-light: #D8E6B4;
+  --planter:     #C79A6E;
+  --planter-dark:#93694A;
+  --hedge:       #7E9C5C;
+  --hedge-dark:  #5F7D45;
+  --hedge-light: #A3BD7C;
+  --flower:      #FFF4C8;
+  --bench:       #C9925E;
+  --bench-dark:  #8E603D;
+  --metal:       #8A929A;
+  --metal-dark:  #5E666E;
+  --metal-light: #C2C8CD;
+  --glass:       #C4E6EC;
+  --glass-dark:  #86B9C4;
+  --bus-inside:  #4A3B40;
+  --bus-trim:    #FFF4DE;
+  --wheel:       #3A3236;
+  --hubcap:      #CFC9C2;
+  --headlight:   #FFE58F;
+  --sign:        #1E7A78;
+  --bubble:      #FFFDF5;
+  --bubble-ink:  #C0392B;
+  --puff:        #FFFDF5;
 
   /* 사람 */
-  --skin:        #F2C9A0;
-  --hat:         #2A2118;
-  --hidden:      #A7A29A;
+  --skin:        #FFD9B4;
+  --skin-shade:  #EFB78E;
+  --blush:       #F7A096;
+  --mouth:       #B5525A;
+  --hair:        #5C3B2E;
+  --pants:       #4C5068;
+  --hidden:      #ABA59C;
+  --hidden-dark: #7D776F;
   --mark:        #FFFFFF;
 
-  /* 옷 색 1~6 (모자: 고깔, 네모, 방울, 원통, 고리, 마름모) */
+  /* 옷 색 1~6 (머리 장식: 고깔, 리본, 방울 털모자, 실크해트, 토끼 귀, 왕관) */
   --shirt-1: #E8414F;
   --shirt-2: #F39B1F;
   --shirt-3: #2EA866;
