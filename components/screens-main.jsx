@@ -81,8 +81,8 @@ const claimDailyCoins = () => coinStatus(Coins.claimDaily());
 function MS_Title() {
   return (
     <div style={{ textAlign: 'center', marginBottom: 8 }}>
-      <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 32, fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--ink)', margin: 0 }}>색깔 정류장</h1>
-      <p style={{ ...MS_note, marginTop: 6 }}>중간 광고 없이 한 판씩</p>
+      <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 32, fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--ink)', margin: 0 }}>등굣길 마차</h1>
+      <p style={{ ...MS_note, marginTop: 6 }}>같은 색 마차에 학생을 태워 보내요</p>
     </div>
   );
 }
@@ -142,12 +142,16 @@ function MS_Stat({ label, value }) {
   );
 }
 
-const MS_HOWTO = [
-  '해 질 녘 마법 학교 안뜰입니다. 위쪽 출구까지 길이 뚫린 학생을 누르면 마차 정류장으로 걸어갑니다.',
-  '서 있는 마차와 목도리 색이 같으면 타고, 다르면 대기 칸(빛나는 마법진)에서 기다립니다. 마차 창이 다 차면 떠나고 다음 마차가 옵니다.',
-  '대기 칸이 넘치면 실패, 모두 태우면 성공입니다. 다음 마차 색을 보고 누를 순서를 정하세요.',
-  '비밀 문에서는 앞사람이 떠나야 다음 학생이 나오고, 누가 나올지는 그때 알 수 있습니다. 창이 4개인 큰 마차는 4명이 타야 떠납니다.',
-];
+function MS_HowTo() {
+  return (
+    <div data-howto style={{ ...MS_card, display: 'flex', alignItems: 'center', gap: 14, padding: '10px 14px' }}>
+      <StopHowToArt />
+      <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: 'var(--ink-soft)', wordBreak: 'keep-all' }}>
+        길이 열린 학생을 누르면 같은 색 마차에 타요. 색이 다르면 대기 칸에서 기다리고, 대기 칸이 넘치면 실패예요.
+      </p>
+    </div>
+  );
+}
 
 function MainScreen({ user, offline = false, store, onStart, onLogin, onLogout, onGuest, onNickname }) {
   const [askName, setAskName] = React.useState(false);
@@ -177,9 +181,7 @@ function MainScreen({ user, offline = false, store, onStart, onLogin, onLogout, 
       <StoreNotes store={store} offline={offline} />
       <PrimaryButton onClick={onStart} disabled={store.loading}>시작하기</PrimaryButton>
 
-      <ol data-howto style={{ ...MS_card, margin: 0, padding: '12px 16px 12px 34px', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, lineHeight: 1.5, color: 'var(--ink-soft)' }}>
-        {MS_HOWTO.map(t => <li key={t}>{t}</li>)}
-      </ol>
+      <MS_HowTo />
 
       <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 12 }}>
         {user ? (

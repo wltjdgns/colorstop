@@ -1049,6 +1049,33 @@ function StopPreview({ level, size = 132 }) {
   return <canvas ref={ref} data-preview aria-label={`스테이지 ${level} 미리 보기`} style={{ display: 'block', borderRadius: 8, imageRendering: 'pixelated' }} />;
 }
 
+// How-to picture for the main screen: a student, an arrow, and the coach of the same colour.
+function StopHowToArt({ colour = 4, scale = 2 }) {
+  const ref = React.useRef(null);
+  const theme = SP_useTheme();
+  React.useEffect(() => {
+    const canvas = ref.current;
+    const S = SP_sprites();
+    const kid = S.students[colour].idle[0], coach = S.small[colour];
+    const aw = kid.width + 14 + coach.width, ah = Math.max(kid.height, coach.height);
+    const art = SP_canvas(aw, ah), x = art.getContext('2d');
+    x.drawImage(kid, 0, ah - kid.height);
+    const ay = Math.round(ah / 2), ax = kid.width + 3;
+    SP_rect(x, S.C.gold, ax, ay, 7, 1);
+    [0, 1, 2, 3].forEach(d => SP_rect(x, S.C.gold, ax + 7 - d, ay - d, 1, 2 * d + 1));
+    x.drawImage(coach, kid.width + 14, ah - coach.height);
+    const dpr = window.devicePixelRatio || 1, k = Math.max(1, Math.round(scale * dpr));
+    canvas.width = aw * k;
+    canvas.height = ah * k;
+    canvas.style.width = (aw * k) / dpr + 'px';
+    canvas.style.height = (ah * k) / dpr + 'px';
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(art, 0, 0, aw * k, ah * k);
+  }, [colour, scale, theme]);
+  return <canvas ref={ref} aria-hidden="true" style={{ display: 'block', flexShrink: 0, imageRendering: 'pixelated' }} />;
+}
+
 Object.assign(window, {
-  StopPixel, StopPreview, SP_sprites, SP_drawScene, SP_layout, SP_background, SP_lot, SP_person, SP_drawCoach, SP_drawGate, SP_gatePlate, SP_canvas, SP_GEAR, SP_FRONT,
+  StopPixel, StopPreview, StopHowToArt, SP_sprites, SP_drawScene, SP_layout, SP_background, SP_lot, SP_person, SP_drawCoach, SP_drawGate, SP_gatePlate, SP_canvas, SP_GEAR, SP_FRONT,
 });
