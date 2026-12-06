@@ -271,13 +271,15 @@ function SP_students(C, ctx) {
     const left = SP_walkSet(side, SP_FEET.side, pal);
     const head = SP_canvas(8, 8);
     head.getContext('2d').drawImage(stand, 3, 4, 8, 8, 0, 0, 8, 8);
+    const bust = SP_canvas(12, 12);
+    bust.getContext('2d').drawImage(stand, 1, 2, 12, 12, 0, 0, 12, 12);
     out.push({
       idle: [stand, SP_sprite(['.'.repeat(14)].concat(front.slice(0, 15), front.slice(16)), pal)],
       walk: {
         front: SP_walkSet(front, SP_FEET.front, pal), back: SP_walkSet(back, SP_FEET.front, pal),
         left, right: left.map(SP_flip), side: SP_sprite(side, pal),
       },
-      hop: SP_sprite(front.slice(0, 12).concat(SP_HOP), pal), head, icon: SP_gearIcon(gear, pal), dark, light,
+      hop: SP_sprite(front.slice(0, 12).concat(SP_HOP), pal), head, bust, icon: SP_gearIcon(gear, pal), dark, light,
     });
   }
   return out;
@@ -767,6 +769,24 @@ function SP_gatePlate(ctx, S, X, Y, inside, open = true) {
   ctx.drawImage(S.digits[Math.min(9, inside)], X + 12, Y - 5);
 }
 
+// Students seen by peeking: half-size busts on their own colour in dark frames along the bottom of the gate's own cell, so a tap on
+// them is a tap on the gate cell. A gate that can be chosen for a peek gets a blinking gold frame.
+function SP_peekChips(ctx, S, X, Y, colors) {
+  for (let j = 0; j < colors.length; j++) {
+    const x = X + 8 * j, y = Y + 8;
+    SP_rect(ctx, S.C.outline, x, y, 8, 8);
+    SP_rect(ctx, S.C.trims[colors[j]], x + 1, y + 1, 6, 6);
+    ctx.drawImage(S.students[colors[j]].bust, x + 1, y + 1, 6, 6);
+  }
+}
+function SP_chooseFrame(ctx, S, X, Y, tick) {
+  const c = tick & 1 ? S.C.gold : S.C.sparkle;
+  SP_rect(ctx, c, X - 1, Y - 6, 18, 2);
+  SP_rect(ctx, c, X - 1, Y + 15, 18, 2);
+  SP_rect(ctx, c, X - 1, Y - 6, 2, 23);
+  SP_rect(ctx, c, X + 15, Y - 6, 2, 23);
+}
+
 const SP_smallW = cap => (cap > 3 ? SC_SMALL_BIG_W : SC_SMALL_W);
 
 function SP_person(ctx, S, img, X, Y, lit) {
@@ -846,7 +866,10 @@ function SP_drawScene(ctx, m, S, L) {
   }
   for (let k = 0; k < s.gates.length; k++) {
     const gi = s.gates[k].idx;
-    SP_gatePlate(ctx, S, ox + g.lotLeft + (gi % g.w) * 16, oy + g.lotTop + Math.floor(gi / g.w) * 16, s.gates[k].queue.length, s.cells[gi] !== StopRules.SHUT);
+    const X = ox + g.lotLeft + (gi % g.w) * 16, Y = oy + g.lotTop + Math.floor(gi / g.w) * 16;
+    SP_gatePlate(ctx, S, X, Y, s.gates[k].queue.length, s.cells[gi] !== StopRules.SHUT);
+    if (m.choose && m.choose.includes(gi)) SP_chooseFrame(ctx, S, X, Y, tick);
+    SP_peekChips(ctx, S, X, Y, StopRules.peeked(s, k));
   }
   // walkers face the way they go
   for (let n = 0; n < m.walkers.length; n++) {

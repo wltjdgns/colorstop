@@ -2,7 +2,7 @@ const GS_END_MIN_MS = 700;
 const GS_END_MAX_MS = 6000;
 const GS_HINT_MS = 1400;
 const GS_NOTE_MS = 3500;
-const GS_PRICES = { slot: CoinRules.price('colorstop', 'slot'), undo: CoinRules.price('colorstop', 'undo'), shuffle: CoinRules.price('colorstop', 'shuffle') };
+const GS_PRICES = { slot: CoinRules.price('colorstop', 'slot'), undo: CoinRules.price('colorstop', 'undo'), shuffle: CoinRules.price('colorstop', 'shuffle'), peek: CoinRules.price('colorstop', 'peek') };
 
 const GS_button = {
   minHeight: 44, minWidth: 44, padding: '0 14px', borderRadius: 12, border: '1px solid var(--hairline)', background: 'var(--paper-warm)',
@@ -11,11 +11,12 @@ const GS_button = {
 };
 const GS_toast = { margin: 0, padding: '8px 14px', borderRadius: 12, background: 'var(--label-bg)', color: 'var(--label-ink)', fontSize: 15, fontWeight: 600 };
 
-function GS_Help({ item, label, disabled, onClick }) {
+function GS_Help({ item, label, disabled, onClick, pressed }) {
   return (
-    <button data-help={item} disabled={disabled} onClick={onClick} style={{
-      ...GS_button, flex: 1, minHeight: 52, padding: '4px 6px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2,
-      color: disabled ? 'var(--ink-mute)' : 'var(--ink)', borderColor: disabled ? 'var(--hairline)' : 'var(--coin)', cursor: disabled ? 'not-allowed' : 'pointer',
+    <button data-help={item} disabled={disabled} onClick={onClick} aria-pressed={pressed} style={{
+      ...GS_button, minWidth: 0, minHeight: 52, padding: '4px 2px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2,
+      color: disabled ? 'var(--ink-mute)' : pressed ? 'var(--label-ink)' : 'var(--ink)', background: pressed ? 'var(--label-bg)' : GS_button.background,
+      borderColor: disabled ? 'var(--hairline)' : 'var(--coin)', cursor: disabled ? 'not-allowed' : 'pointer',
     }}>
       <span style={{ fontSize: 14 }}>{label}</span>
       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 13, fontVariantNumeric: 'tabular-nums' }}>
@@ -33,6 +34,7 @@ function GameScreen({ level = 1, onFinish, onQuit }) {
   const apiRef = React.useRef(null);
   const [state, setState] = React.useState(initial);
   const [spending, setSpending] = React.useState(false);
+  const [choosing, setChoosing] = React.useState(false);
   const [hint, setHint] = React.useState(null);
   const [note, setNote] = React.useState(null);
   const [size, setSize] = React.useState({ w: 0, h: 0 });
@@ -79,9 +81,14 @@ function GameScreen({ level = 1, onFinish, onQuit }) {
     return true;
   };
 
+  // While choosing a gate to peek at, a tap on a gate cell (its chips included) buys the peek; anywhere else cancels.
   const onAreaClick = e => {
     const api = apiRef.current;
-    if (api) tapCell(api.pick(e.clientX, e.clientY));
+    if (!api) return;
+    const idx = api.pick(e.clientX, e.clientY);
+    if (!choosingNow) { tapCell(idx); return; }
+    setChoosing(false);
+    if (StopRules.peekable(simRef.current).includes(idx)) buyHelp('peek', idx);
   };
 
   React.useEffect(() => {
@@ -110,9 +117,13 @@ function GameScreen({ level = 1, onFinish, onQuit }) {
 
   const playing = state.status === 'playing';
   const blocked = !playing || spending;
+  const peekGates = StopRules.peekable(state);
+  const choosingNow = choosing && !blocked && peekGates.length > 1 && coins >= GS_PRICES.peek;
+
+  React.useEffect(() => { modelRef.current.choose = choosingNow ? peekGates : null; });
 
   // Spend first, then apply; if the help no longer applies (or the screen is gone), the coins go back.
-  const buyHelp = async item => {
+  const buyHelp = async (item, gate) => {
     if (blocked || spendingRef.current) return;
     spendingRef.current = true;
     setSpending(true);
@@ -128,6 +139,7 @@ function GameScreen({ level = 1, onFinish, onQuit }) {
       if (mountedRef.current) {
         if (item === 'slot') next = StopRules.withExtraSlot(cur);
         else if (item === 'undo') next = StopRules.undo(cur);
+        else if (item === 'peek') next = StopRules.peekGate(cur, gate);
         else {
           const order = StopLevel.shuffleSolvable(cur, Math.random);
           if (order) next = StopRules.reshuffleQueue(cur, order);
@@ -139,13 +151,21 @@ function GameScreen({ level = 1, onFinish, onQuit }) {
         return;
       }
       helpedRef.current = true;
-      SC_reset(modelRef.current, next);
+      if (item === 'peek') modelRef.current.state = next;
+      else SC_reset(modelRef.current, next);
       apply(next);
     } finally {
       spendingRef.current = false;
       if (mountedRef.current) setSpending(false);
     }
   };
+
+  const peekHelp = () => {
+    if (choosingNow) setChoosing(false);
+    else if (peekGates.length === 1) buyHelp('peek', peekGates[0]);
+    else setChoosing(true);
+  };
+  const otherHelp = item => { setChoosing(false); buyHelp(item); };
 
   const quit = () => {
     if (window.confirm('그만하고 나갈까요? 이번 판은 판수에 남지 않습니다.')) onQuit && onQuit();
@@ -154,10 +174,11 @@ function GameScreen({ level = 1, onFinish, onQuit }) {
   const bus = state.bus;
   const intro = StopLevel.intro(level);
   const controls = (
-    <div data-controls style={{ display: 'flex', flexDirection: wide ? 'column' : 'row', gap: 8, width: '100%' }}>
-      <GS_Help item="slot" label="대기 칸 +1" disabled={blocked || state.extraSlot || coins < GS_PRICES.slot} onClick={() => buyHelp('slot')} />
-      <GS_Help item="undo" label="되돌리기" disabled={blocked || !state.prev || coins < GS_PRICES.undo} onClick={() => buyHelp('undo')} />
-      <GS_Help item="shuffle" label="마차 섞기" disabled={blocked || state.shuffled || new Set(state.queue.map(b => b.color + ':' + b.cap)).size < 2 || coins < GS_PRICES.shuffle} onClick={() => buyHelp('shuffle')} />
+    <div data-controls style={{ display: 'grid', gridTemplateColumns: wide ? 'repeat(2, minmax(0, 1fr))' : 'repeat(4, minmax(0, 1fr))', gap: 8, width: '100%' }}>
+      <GS_Help item="slot" label="대기 칸 +1" disabled={blocked || state.extraSlot || coins < GS_PRICES.slot} onClick={() => otherHelp('slot')} />
+      <GS_Help item="undo" label="되돌리기" disabled={blocked || !state.prev || coins < GS_PRICES.undo} onClick={() => otherHelp('undo')} />
+      <GS_Help item="shuffle" label="마차 섞기" disabled={blocked || state.shuffled || new Set(state.queue.map(b => b.color + ':' + b.cap)).size < 2 || coins < GS_PRICES.shuffle} onClick={() => otherHelp('shuffle')} />
+      <GS_Help item="peek" label="문 엿보기" pressed={choosingNow} disabled={blocked || !peekGates.length || coins < GS_PRICES.peek} onClick={peekHelp} />
     </div>
   );
 
@@ -180,8 +201,9 @@ function GameScreen({ level = 1, onFinish, onQuit }) {
   const area = (
     <div ref={areaRef} data-game-area onClick={onAreaClick} style={{ position: 'relative', flex: 1, minHeight: 0, minWidth: 0, overflow: 'hidden' }}>
       {size.w > 0 && size.h > 0 && <StopPixel modelRef={modelRef} apiRef={apiRef} width={size.w} height={size.h} side={wide} />}
-      {(hint || note) && (
+      {(hint || note || choosingNow) && (
         <div data-hint style={{ position: 'absolute', left: 0, right: 0, bottom: 8, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: '0 12px', pointerEvents: 'none' }}>
+          {choosingNow && <p data-note="choose-gate" style={GS_toast}>엿볼 문을 누르세요</p>}
           {hint && <p style={GS_toast}>{hint}</p>}
           {note && <p data-note="coin-failed" style={{ ...GS_toast, background: 'var(--danger)' }}>{note}</p>}
         </div>

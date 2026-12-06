@@ -100,7 +100,7 @@
       hidden: reveal(level.w, level.h, cells, (level.hidden || cells.map(() => false)).slice()),
       queue: line.slice(1), bus, waiting: [], slots: level.slots || 5, preview: level.preview || 2,
       moves: 0, status: left === 0 && !bus ? 'won' : 'playing', lastMove: null,
-      left, prev: null, extraSlot: false, shuffled: false,
+      left, prev: null, extraSlot: false, shuffled: false, peek: {},
     };
   }
 
@@ -141,7 +141,21 @@
 
   function undo(s) {
     if (s.status !== 'playing' || !s.prev) return s;
-    return { ...s.prev, slots: s.slots, extraSlot: s.extraSlot, shuffled: s.shuffled, prev: null, lastMove: null };
+    return { ...s.prev, slots: s.slots, extraSlot: s.extraSlot, shuffled: s.shuffled, peek: s.peek, prev: null, lastMove: null };
+  }
+
+  // Peeking at a gate: peek[idx] = how many students at the back of its queue are still unknown. Counting from the back
+  // keeps the answer right as students step out (and step back in on undo). Only the next two are ever shown.
+  const PEEK = 2;
+  function peeked(s, k) {
+    const g = s.gates[k], back = (s.peek || {})[g.idx];
+    return back === undefined ? [] : g.queue.slice(0, Math.min(PEEK, Math.max(0, g.queue.length - back)));
+  }
+  const peekable = s => (s.status !== 'playing' ? [] : s.gates.filter((g, k) => peeked(s, k).length < Math.min(PEEK, g.queue.length)).map(g => g.idx));
+  function peekGate(s, idx) {
+    if (!peekable(s).includes(idx)) return s;
+    const q = s.gates[gateAt(s.gates, idx)].queue;
+    return { ...s, peek: { ...s.peek, [idx]: Math.max(0, q.length - PEEK) } };
   }
 
   const carKey = b => b.color + ':' + b.cap;
@@ -151,7 +165,7 @@
     return { ...s, queue: order.map(b => ({ color: b.color, cap: b.cap })), shuffled: true, prev: null };
   }
 
-  const api = { WALL, SHUT, CAPACITY, isPassenger, create, tappable, tappableIn, path, tap, withExtraSlot, undo, reshuffleQueue, settle };
+  const api = { WALL, SHUT, CAPACITY, isPassenger, create, tappable, tappableIn, path, tap, withExtraSlot, undo, reshuffleQueue, settle, peeked, peekable, peekGate };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.StopRules = api;
 })(typeof window !== 'undefined' ? window : globalThis);
