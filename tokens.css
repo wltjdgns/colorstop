@@ -1,6 +1,7 @@
 /* 색깔 정류장 — 해 질 녘 마법 학교 안뜰, 양피지색 화면, 학생 색 여섯 가지와 색마다 다른 장식 */
 
 :root {
+  color-scheme: light;
   --paper:       #F3EAD5;
   --paper-warm:  #FBF6EA;
   --paper-dark:  #E6D8B6;
@@ -126,4 +127,39 @@
   --hub-button-text: var(--ink);
   --hub-radius:      12px;
   --hub-font:        var(--font-body);
+}
+
+/* 저녁 테마: 해가 진 뒤 등불이 켜진 안뜰. 화면은 밤하늘 남색, 글자는 양피지색, 안뜰 바닥은 조금 어둡게 */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --paper:       #1D1A33;
+  --paper-warm:  #282443;
+  --paper-dark:  #15132A;
+  --hairline:    #4D4770;
+
+  --ink:         #F3EAD5;
+  --ink-soft:    #D8CEB6;
+  --ink-mute:    #ADA5C6;
+
+  --accent:      #B0A5FA;
+  --accent-ink:  #1B1833;
+  --good:        #6FD49B;
+  --danger:      #FF8F80;
+  --coin:        #E8B84A;
+  --label-bg:    #F3EAD5;
+  --label-ink:   #1D1A33;
+
+  --shadow:       rgba(10, 8, 24, 0.4);
+  --walk:         #B2A68F;
+  --walk-line:    #8D806C;
+  --flag:         #C3B79B;
+  --flag-light:   #D0C5AB;
+  --flag-dark:    #AA9C7F;
+  --flag-line:    #8E7F64;
+  --lawn:         #3A5646;
+  --lawn-dark:    #2D4638;
+  --lawn-light:   #4F7058;
+  --page:         #DDD0B0;
+
+  --hub-backdrop: color-mix(in srgb, var(--paper-dark) 65%, transparent);
 }

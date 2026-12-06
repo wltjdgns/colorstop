@@ -178,7 +178,7 @@ const SP_WALL_LANTERN = ['..o..', '.ooo.', 'oyYyo', 'oYWYo', 'oyYyo', '.ooo.', '
 const SP_WINDOW = ['.ooo.', 'oyyyo', 'oyYyo', 'oyyyo', 'oyyyo', 'ooooo'];
 
 // ---- colours and painting ----
-let SP_cache = null;
+let SP_cache = null, SP_cacheTheme = null;
 
 function SP_canvas(w, h) {
   const c = document.createElement('canvas');
@@ -484,7 +484,21 @@ function SP_build() {
     },
   };
 }
-const SP_sprites = () => SP_cache || (SP_cache = SP_build());
+// 스프라이트는 CSS 변수 색으로 그리므로 테마(html data-theme)가 바뀌면 다시 만든다.
+const SP_theme = () => document.documentElement.getAttribute('data-theme');
+function SP_sprites() {
+  if (!SP_cache || SP_cacheTheme !== SP_theme()) { SP_cacheTheme = SP_theme(); SP_cache = SP_build(); }
+  return SP_cache;
+}
+function SP_useTheme() {
+  const [theme, setTheme] = React.useState(SP_theme);
+  React.useEffect(() => {
+    const on = () => setTheme(SP_theme());
+    window.addEventListener('jikeho-theme', on);
+    return () => window.removeEventListener('jikeho-theme', on);
+  }, []);
+  return theme;
+}
 
 // ---- static ground ----
 const SP_hash = (a, b) => (Math.imul(a + 1, 73856093) ^ Math.imul(b + 7, 19349663)) >>> 0;
@@ -934,8 +948,10 @@ function StopPixel({ modelRef, width, height, apiRef, side = false }) {
   sideRef.current = side;
   React.useEffect(() => {
     const canvas = ref.current, ctx = canvas.getContext('2d');
-    const S = SP_sprites();
+    let S = SP_sprites();
     let raf, last = null, L = null, sizeKey = '', lastTick = -1, lastShown = null, lastState = null;
+    const onTheme = () => { S = SP_sprites(); sizeKey = ''; };
+    window.addEventListener('jikeho-theme', onTheme);
     const draw = now => {
       raf = requestAnimationFrame(draw);
       const m = modelRef.current;
@@ -997,7 +1013,7 @@ function StopPixel({ modelRef, width, height, apiRef, side = false }) {
       },
       scale() { const r = canvas.getBoundingClientRect(); return L && { k: L.k, css: L.k * r.width / canvas.width, side: modelRef.current.g.side }; },
     };
-    return () => { cancelAnimationFrame(raf); apiRef.current = null; };
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('jikeho-theme', onTheme); apiRef.current = null; };
   }, []);
   return <canvas ref={ref} data-stop-canvas style={{ display: 'block', width, height, touchAction: 'manipulation', imageRendering: 'pixelated' }} />;
 }
@@ -1005,6 +1021,7 @@ function StopPixel({ modelRef, width, height, apiRef, side = false }) {
 // Small still picture of a stage's courtyard for the main screen, drawn with the same sprites at 1 art pixel per device pixel or more.
 function StopPreview({ level, size = 132 }) {
   const ref = React.useRef(null);
+  const theme = SP_useTheme();
   React.useEffect(() => {
     const canvas = ref.current;
     const S = SP_sprites();
@@ -1028,7 +1045,7 @@ function StopPreview({ level, size = 132 }) {
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(art, 0, 0, aw * k, ah * k);
-  }, [level, size]);
+  }, [level, size, theme]);
   return <canvas ref={ref} data-preview aria-label={`스테이지 ${level} 미리 보기`} style={{ display: 'block', borderRadius: 8, imageRendering: 'pixelated' }} />;
 }
 
