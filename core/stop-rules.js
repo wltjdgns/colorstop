@@ -1,8 +1,11 @@
 // 색깔 정류장 규칙: 누른 순서만으로 결정되는 순수 함수. 상태는 바꾸지 않고 새로 만든다.
-// "무엇을 누를 수 있는가"(tappable/path)만 판 종류에 따라 다르고, 버스·대기 칸 부분은 다른 게임과 같이 쓴다.
+// "무엇을 누를 수 있는가"(tappable/path)만 판 종류에 따라 다르고, 마차·대기 칸 부분은 다른 게임과 같이 쓴다.
+// 비밀 문: 문 칸에는 문 앞 학생(cells 값)이 서 있고, 그가 떠나면 문 안 줄(gates[k].queue)의 다음 학생이 나온다.
+// 줄이 비면 그 칸은 닫힌 문(SHUT)이 된다. 문 칸은 지나갈 수 없다.
 (function (root) {
   'use strict';
   const WALL = 7;
+  const SHUT = 8;
   const CAPACITY = 3;
   const isPassenger = v => v >= 1 && v <= 6;
 
@@ -62,61 +65,74 @@
     return next;
   };
 
-  // A full bus leaves and the next one arrives; waiting passengers of its colour board in arrival order.
+  // A full carriage leaves and the next one arrives; waiting passengers of its colour board in arrival order.
+  // bus = { color, cap, seated }, queue = [{ color, cap }].
   function settle(bus, queue, waiting) {
     let departed = 0;
-    while (bus && bus.seated >= CAPACITY) {
+    while (bus && bus.seated >= bus.cap) {
       departed++;
       if (!queue.length) { bus = null; break; }
-      const color = queue[0];
+      const { color, cap } = queue[0];
       queue = queue.slice(1);
       let seated = 0;
       const rest = [];
       for (const c of waiting) {
-        if (c === color && seated < CAPACITY) seated++;
+        if (c === color && seated < cap) seated++;
         else rest.push(c);
       }
       waiting = rest;
-      bus = { color, seated };
+      bus = { color, cap, seated };
     }
     return { bus, queue, waiting, departed };
   }
 
+  const gateAt = (gates, idx) => gates.findIndex(g => g.idx === idx);
+
   function create(level) {
     const cells = level.cells.slice();
-    const buses = level.buses.slice();
-    const left = cells.filter(isPassenger).length;
-    const bus = buses.length ? { color: buses[0], seated: 0 } : null;
+    const caps = level.caps || level.buses.map(() => CAPACITY);
+    const line = level.buses.map((color, k) => ({ color, cap: caps[k] }));
+    const gates = (level.gates || []).map(g => ({ idx: g.idx, queue: g.queue.slice() }));
+    const left = cells.filter(isPassenger).length + gates.reduce((n, g) => n + g.queue.length, 0);
+    const bus = line.length ? { ...line[0], seated: 0 } : null;
     return {
-      w: level.w, h: level.h, cells,
+      w: level.w, h: level.h, cells, gates,
       hidden: reveal(level.w, level.h, cells, (level.hidden || cells.map(() => false)).slice()),
-      queue: buses.slice(1), bus, waiting: [], slots: level.slots || 5,
+      queue: line.slice(1), bus, waiting: [], slots: level.slots || 5, preview: level.preview || 2,
       moves: 0, status: left === 0 && !bus ? 'won' : 'playing', lastMove: null,
       left, prev: null, extraSlot: false, shuffled: false,
     };
   }
 
-  // The colour of the current bus always still exists among the remaining passengers (counts match the buses and
-  // waiting never holds the current colour after settle), and every passenger is connected to the exit by
-  // non-wall cells (the generator checks this), so the only way to get stuck is to overflow the waiting slots.
+  // Colour counts match the carriages (sum of capacities per colour) and waiting never holds the current colour after
+  // settle, so the current colour is always still somewhere (courtyard or a gate); walls and gates never seal anyone in
+  // (the generator checks this), so the only way to lose is to overflow the waiting slots.
   function tap(s, idx) {
     if (s.status !== 'playing') return s;
     const color = s.cells[idx];
     if (!isPassenger(color) || !tappable(s).includes(idx)) return s;
     const cells = s.cells.slice();
-    cells[idx] = 0;
+    let gates = s.gates, stepOut = 0;
+    const k = gateAt(gates, idx);
+    if (k >= 0) {
+      const q = gates[k].queue;
+      cells[idx] = q.length ? q[0] : SHUT;
+      stepOut = q.length ? q[0] : 0;
+      gates = gates.slice();
+      gates[k] = { idx, queue: q.slice(1) };
+    } else cells[idx] = 0;
     let { bus, waiting } = s, to, status = 'playing';
-    if (bus && bus.color === color) { bus = { color, seated: bus.seated + 1 }; to = 'bus'; }
+    if (bus && bus.color === color) { bus = { ...bus, seated: bus.seated + 1 }; to = 'bus'; }
     else if (waiting.length >= s.slots) { status = 'lost'; to = 'overflow'; }
     else { waiting = waiting.concat(color); to = 'wait'; }
     const settled = status === 'lost' ? { bus, queue: s.queue, waiting, departed: 0 } : settle(bus, s.queue, waiting);
     const left = s.left - 1;
     if (status === 'playing' && left === 0 && !settled.waiting.length && !settled.bus) status = 'won';
     return {
-      ...s, cells, hidden: reveal(s.w, s.h, cells, s.hidden),
+      ...s, cells, gates, hidden: reveal(s.w, s.h, cells, s.hidden),
       bus: settled.bus, queue: settled.queue, waiting: settled.waiting,
       moves: s.moves + 1, status, left,
-      lastMove: { idx, color, to, departed: settled.departed },
+      lastMove: { idx, color, to, departed: settled.departed, gate: k >= 0, stepOut },
       prev: s.prev ? { ...s, prev: null } : s,
     };
   }
@@ -128,13 +144,14 @@
     return { ...s.prev, slots: s.slots, extraSlot: s.extraSlot, shuffled: s.shuffled, prev: null, lastMove: null };
   }
 
-  const sameBag = (a, b) => a.length === b.length && a.slice().sort().join() === b.slice().sort().join();
+  const carKey = b => b.color + ':' + b.cap;
+  const sameBag = (a, b) => a.length === b.length && a.map(carKey).sort().join() === b.map(carKey).sort().join();
   function reshuffleQueue(s, order) {
-    if (s.status !== 'playing' || s.shuffled || !Array.isArray(order) || !sameBag(order, s.queue) || order.join() === s.queue.join()) return s;
-    return { ...s, queue: order.slice(), shuffled: true, prev: null };
+    if (s.status !== 'playing' || s.shuffled || !Array.isArray(order) || !sameBag(order, s.queue) || order.map(carKey).join() === s.queue.map(carKey).join()) return s;
+    return { ...s, queue: order.map(b => ({ color: b.color, cap: b.cap })), shuffled: true, prev: null };
   }
 
-  const api = { WALL, CAPACITY, isPassenger, create, tappable, tappableIn, path, tap, withExtraSlot, undo, reshuffleQueue, settle };
+  const api = { WALL, SHUT, CAPACITY, isPassenger, create, tappable, tappableIn, path, tap, withExtraSlot, undo, reshuffleQueue, settle };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.StopRules = api;
 })(typeof window !== 'undefined' ? window : globalThis);

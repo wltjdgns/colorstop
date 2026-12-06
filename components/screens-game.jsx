@@ -152,11 +152,12 @@ function GameScreen({ level = 1, onFinish, onQuit }) {
   };
 
   const bus = state.bus;
+  const intro = StopLevel.intro(level);
   const controls = (
     <div data-controls style={{ display: 'flex', flexDirection: wide ? 'column' : 'row', gap: 8, width: '100%' }}>
       <GS_Help item="slot" label="대기 칸 +1" disabled={blocked || state.extraSlot || coins < GS_PRICES.slot} onClick={() => buyHelp('slot')} />
       <GS_Help item="undo" label="되돌리기" disabled={blocked || !state.prev || coins < GS_PRICES.undo} onClick={() => buyHelp('undo')} />
-      <GS_Help item="shuffle" label="마차 섞기" disabled={blocked || state.shuffled || new Set(state.queue).size < 2 || coins < GS_PRICES.shuffle} onClick={() => buyHelp('shuffle')} />
+      <GS_Help item="shuffle" label="마차 섞기" disabled={blocked || state.shuffled || new Set(state.queue.map(b => b.color + ':' + b.cap)).size < 2 || coins < GS_PRICES.shuffle} onClick={() => buyHelp('shuffle')} />
     </div>
   );
 
@@ -169,8 +170,11 @@ function GameScreen({ level = 1, onFinish, onQuit }) {
     </>
   );
   const status = (
-    <div data-hud="status" aria-live="polite" style={{ flexShrink: 0, textAlign: 'center', fontSize: 13, color: 'var(--ink-soft)', fontVariantNumeric: 'tabular-nums', padding: wide ? 0 : '0 10px 4px' }}>
-      마차 {bus ? bus.seated : 3}/3 · 대기 칸 {state.waiting.length}/{state.slots} · 남은 학생 {state.left}
+    <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 4, padding: wide ? 0 : '0 10px 4px' }}>
+      <div data-hud="status" aria-live="polite" style={{ textAlign: 'center', fontSize: 13, color: 'var(--ink-soft)', fontVariantNumeric: 'tabular-nums' }}>
+        마차 {bus ? bus.seated : 0}/{bus ? bus.cap : 3} · 대기 칸 {state.waiting.length}/{state.slots} · 남은 학생 {state.left}
+      </div>
+      {intro && <div data-hud="intro" style={{ alignSelf: 'center', maxWidth: 520, padding: '4px 10px', borderRadius: 10, background: 'var(--paper-warm)', border: '1px solid var(--coin)', textAlign: 'center', fontSize: 13, lineHeight: 1.4, color: 'var(--ink)' }}>{intro}</div>}
     </div>
   );
   const area = (

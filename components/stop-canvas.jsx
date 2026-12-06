@@ -8,6 +8,9 @@ const SC_BUS_W = 54;
 const SC_BUS_H = 28;
 const SC_SMALL_W = 30;
 const SC_SMALL_H = 26;
+const SC_BIG_W = 63;
+const SC_SMALL_BIG_W = 34;
+const SC_STEP = 0.4;
 const SC_DOOR_COL = 12;
 const SC_SIDE_W = 78;
 const SC_SPEED = 9 * SC_CELL;
@@ -31,7 +34,7 @@ function SC_geometry(w, h, side = false) {
       pad: (k, n) => [14 + 22 * (k % 3), 78 + 24 * Math.floor(k / 3)],
     };
   }
-  const worldW = Math.max(lotW + 16, 140), lotLeft = (worldW - lotW) / 2, lotTop = SC_ROAD_H + SC_PLAT_H, cx = lotLeft + lotW / 2;
+  const worldW = Math.max(lotW + 16, 144), lotLeft = (worldW - lotW) / 2, lotTop = SC_ROAD_H + SC_PLAT_H, cx = lotLeft + lotW / 2;
   const s1 = 4 + SC_BUS_W + 4;
   return {
     w, h, side, lotLeft, lotTop, worldW, worldH: lotTop + lotH + 6,
@@ -44,7 +47,7 @@ const SC_cellXY = (g, i) => [g.lotLeft + (i % g.w) * SC_CELL + 8, g.lotTop + Mat
 function SC_model(state) {
   return {
     g: SC_geometry(state.w, state.h), state, shown: state, clock: 0, walkers: [], outgoing: [], arrive: 0, busSince: -10,
-    shake: -1, shakeAt: -10, puffAt: -10, cheerAt: -10, failAt: -10, failX: 0, failY: 0, tapSrc: null, tapSet: new Uint8Array(state.w * state.h),
+    shake: -1, shakeAt: -10, puffAt: -10, steps: new Map(), cheerAt: -10, failAt: -10, failX: 0, failY: 0, tapSrc: null, tapSet: new Uint8Array(state.w * state.h),
   };
 }
 
@@ -67,6 +70,7 @@ function SC_tap(m, before, after) {
   const t1 = Math.max(m.clock + len / SC_SPEED, m.arrive + SC_GAP);
   m.arrive = t1;
   m.walkers.push({ color: after.lastMove.color, pts, lens, len, t0: m.clock, t1, after, onBus: to === 'bus' });
+  if (after.lastMove.stepOut) m.steps.set(idx, m.clock);
   m.state = after;
 }
 
@@ -76,6 +80,7 @@ function SC_reset(m, state) {
   m.shown = state;
   m.walkers.length = 0;
   m.outgoing.length = 0;
+  m.steps.clear();
   m.arrive = m.clock;
 }
 
@@ -91,8 +96,7 @@ function SC_shakeAt(m, idx) { m.shake = idx; m.shakeAt = m.clock; }
 function SC_show(m, s) {
   const before = m.shown, gone = s.lastMove ? s.lastMove.departed : 0;
   if (gone > 0 && before.bus) {
-    const colors = [before.bus.color, ...before.queue].slice(0, gone);
-    colors.forEach((color, k) => m.outgoing.push({ color, t0: m.clock + k * 0.18 }));
+    [before.bus, ...before.queue].slice(0, gone).forEach((b, k) => m.outgoing.push({ color: b.color, cap: b.cap, t0: m.clock + k * 0.18 }));
     m.busSince = m.clock;
   }
   if (s.status === 'won' && before.status !== 'won') m.cheerAt = m.clock;
@@ -108,6 +112,7 @@ function SC_advance(m, dtMs) {
     SC_show(m, wk.after);
   }
   while (m.outgoing.length && m.clock - m.outgoing[0].t0 > SC_OUT) m.outgoing.shift();
+  for (const [i, at] of m.steps) if (m.clock - at > SC_STEP + 1) m.steps.delete(i);
   if (m.tapSrc !== m.state) {
     m.tapSrc = m.state;
     m.tapSet.fill(0);
@@ -118,9 +123,9 @@ function SC_advance(m, dtMs) {
 const SC_idle = m => !m.walkers.length && !m.outgoing.length && m.clock - m.busSince > SC_SLIDE && m.clock - m.cheerAt > SC_CHEER && m.clock - m.failAt > SC_FAIL;
 
 // Anything moving faster than the idle bob needs a redraw every frame.
-const SC_busy = m => !SC_idle(m) || m.clock - m.puffAt < SC_PUFF || m.clock - m.shakeAt < SC_BUBBLE;
+const SC_busy = m => !SC_idle(m) || m.clock - m.puffAt < SC_PUFF || m.clock - m.shakeAt < SC_BUBBLE || m.steps.size > 0;
 
 Object.assign(window, {
-  SC_CELL, SC_ROAD_H, SC_PLAT_H, SC_BUS_W, SC_BUS_H, SC_SMALL_W, SC_SMALL_H, SC_DOOR_COL, SC_SIDE_W, SC_SLIDE, SC_SHAKE, SC_BUBBLE, SC_PUFF, SC_CHEER, SC_FAIL,
+  SC_CELL, SC_ROAD_H, SC_PLAT_H, SC_BUS_W, SC_BUS_H, SC_SMALL_W, SC_SMALL_H, SC_BIG_W, SC_SMALL_BIG_W, SC_STEP, SC_DOOR_COL, SC_SIDE_W, SC_SLIDE, SC_SHAKE, SC_BUBBLE, SC_PUFF, SC_CHEER, SC_FAIL,
   SC_geometry, SC_cellXY, SC_model, SC_ease, SC_tap, SC_reset, SC_setSide, SC_shakeAt, SC_advance, SC_idle, SC_busy,
 });

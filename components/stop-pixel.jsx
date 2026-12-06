@@ -141,6 +141,8 @@ const SP_STAR_BIG = ['..y..', '.yWy.', 'yWWWy', '.yWy.', '..y..'];
 const SP_BUSH = ['....oooooo....', '..ooGGgGGgoo..', '.oGgGGGGGggGo.', 'oGGGyGGGGgGGGo', 'oGgGGGGgGGGGgo', 'oGGGGgGGGGyGGo', '.oggGGGGGGggo.', '..oooooooooo..'];
 const SP_BUBBLE = ['.ooooo.', 'owwwwwo', 'owwrwwo', 'owwrwwo', 'owwrwwo', 'owwwwwo', 'owwrwwo', 'owwwwwo', '.ooooo.', '..owo..', '...o...'];
 const SP_SHADOW = ['..zzzzzz..', '.zzzzzzzz.', '..zzzzzz..'];
+const SP_DIGITS = ['###,#.#,#.#,#.#,###', '.#.,##.,.#.,.#.,###', '###,..#,###,#..,###', '###,..#,.##,..#,###', '#.#,#.#,###,..#,..#',
+  '###,#..,###,..#,###', '###,#..,###,#.#,###', '###,..#,.#.,.#.,.#.', '###,#.#,###,#.#,###', '###,#.#,###,..#,###'].map(d => d.split(','));
 const SP_READY = ['...YYYYYY...', '.YYyyyyyyYY.', 'YyyyyyyyyyyY', '.YYyyyyyyYY.', '...YYYYYY...'];
 
 // ---- courtyard furniture (16 x 16) and decorations ----
@@ -310,23 +312,25 @@ function SP_shape(x, o, y0, y1, span, fill) {
 
 // Big coach 54 x 28 facing left: domed roof, lantern post at the front, door (centre SC_DOOR_COL), three lit arched
 // windows, a luggage rack at the back and a belly between the glowing wheels with a plaque showing the colour's gear.
-function SP_coach(C, P) {
-  const c = SP_canvas(SC_BUS_W, SC_BUS_H), x = c.getContext('2d'), o = C.outline;
-  const spans = [[17, 37], [12, 42], [9, 45], [7, 47]];
-  SP_shape(x, o, 0, 23, y => spans[y] || (y <= 17 ? [5, 49] : y === 18 ? [6, 48] : y <= 22 ? [11, 43] : [12, 42]),
+// A big coach (four seats) is one window longer.
+function SP_coach(C, P, seats = 3) {
+  const e = 9 * (seats - 3), W = SC_BUS_W + e;
+  const c = SP_canvas(W, SC_BUS_H), x = c.getContext('2d'), o = C.outline;
+  const spans = [[17, 37 + e], [12, 42 + e], [9, 45 + e], [7, 47 + e]];
+  SP_shape(x, o, 0, 23, y => spans[y] || (y <= 17 ? [5, 49 + e] : y === 18 ? [6, 48 + e] : y <= 22 ? [11, 43 + e] : [12, 42 + e]),
     y => (y < 4 ? P.dark : y === 4 || y === 15 ? C['coach-trim'] : y === 5 ? P.light : y > 15 ? P.dark : P.body));
-  SP_rect(x, P.light, 18, 1, 19, 1);
-  SP_rect(x, C.gold, 27, 0, 1, 2);
-  for (const gx of [11, 43]) SP_rect(x, C.gold, gx, 3, 1, 1);
+  SP_rect(x, P.light, 18, 1, 19 + e, 1);
+  SP_rect(x, C.gold, 27 + e / 2, 0, 1, 2);
+  for (const gx of [11, 43 + e]) SP_rect(x, C.gold, gx, 3, 1, 1);
   // lantern post at the front
   SP_rect(x, o, 2, 6, 1, 12);
   SP_rect(x, o, 0, 1, 5, 6);
   SP_rect(x, C.lantern, 1, 2, 3, 4);
   SP_rect(x, C.sparkle, 2, 3, 1, 2);
   // luggage rack at the back
-  SP_rect(x, o, 49, 7, 5, 10);
-  SP_rect(x, C['wood-dark'], 50, 8, 3, 8);
-  SP_rect(x, C.gold, 50, 11, 3, 1);
+  SP_rect(x, o, 49 + e, 7, 5, 10);
+  SP_rect(x, C['wood-dark'], 50 + e, 8, 3, 8);
+  SP_rect(x, C.gold, 50 + e, 11, 3, 1);
   // door
   SP_rect(x, o, 8, 5, 9, 18);
   SP_rect(x, P.dark, 9, 6, 7, 16);
@@ -335,7 +339,7 @@ function SP_coach(C, P) {
   SP_rect(x, o, 14, 7, 1, 1);
   SP_rect(x, C.gold, 14, 14, 1, 1);
   // windows (arched, lit from inside)
-  for (let k = 0; k < 3; k++) {
+  for (let k = 0; k < seats; k++) {
     const wx = 19 + 9 * k;
     SP_rect(x, o, wx - 1, 5, 10, 10);
     SP_rect(x, C.glass, wx, 6, 8, 8);
@@ -347,14 +351,16 @@ function SP_coach(C, P) {
     SP_rect(x, C.white, wx + 2, 7, 2, 1);
   }
   // plaque with the gear icon
-  SP_rect(x, o, 18, 15, 18, 9);
-  SP_rect(x, C['coach-trim'], 19, 16, 16, 7);
-  x.drawImage(P.icon, 27 - Math.floor(P.icon.width / 2), 16 + Math.floor((7 - P.icon.height) / 2));
+  SP_rect(x, o, 18 + e / 2, 15, 18, 9);
+  SP_rect(x, C['coach-trim'], 19 + e / 2, 16, 16, 7);
+  x.drawImage(P.icon, 27 + e / 2 - Math.floor(P.icon.width / 2), 16 + Math.floor((7 - P.icon.height) / 2));
   return c;
 }
 
-function SP_smallCoach(C, P, wheel) {
-  const c = SP_canvas(SC_SMALL_W, SC_SMALL_H), x = c.getContext('2d'), o = C.outline;
+// Queued coach; a big one is wider with four narrower windows.
+function SP_smallCoach(C, P, wheel, seats = 3) {
+  const e = seats > 3 ? SC_SMALL_BIG_W - SC_SMALL_W : 0;
+  const c = SP_canvas(SC_SMALL_W + e, SC_SMALL_H), x = c.getContext('2d'), o = C.outline;
   // pennant in the coach colour and a plaque with the gear icon on the roof
   SP_rect(x, o, 2, 0, 1, 10);
   for (let k = 0; k < 4; k++) {
@@ -363,21 +369,49 @@ function SP_smallCoach(C, P, wheel) {
   }
   SP_rect(x, o, 3, 0, 4, 1);
   SP_rect(x, o, 3, 4, 1, 1);
-  SP_rect(x, o, 9, 0, 17, 9);
-  SP_rect(x, C['coach-trim'], 10, 1, 15, 7);
-  x.drawImage(P.icon, 17 - Math.floor(P.icon.width / 2), 1 + Math.floor((7 - P.icon.height) / 2));
-  const spans = [[8, 21], [4, 25], [2, 27]];
-  SP_shape(x, o, 9, 23, y => spans[y - 9] || (y <= 19 ? [1, 28] : y <= 22 ? [5, 24] : [6, 23]),
+  SP_rect(x, o, 9 + e / 2, 0, 17, 9);
+  SP_rect(x, C['coach-trim'], 10 + e / 2, 1, 15, 7);
+  x.drawImage(P.icon, 17 + e / 2 - Math.floor(P.icon.width / 2), 1 + Math.floor((7 - P.icon.height) / 2));
+  const spans = [[8, 21 + e], [4, 25 + e], [2, 27 + e]];
+  SP_shape(x, o, 9, 23, y => spans[y - 9] || (y <= 19 ? [1, 28 + e] : y <= 22 ? [5, 24 + e] : [6, 23 + e]),
     y => (y < 12 ? P.dark : y === 12 ? C['coach-trim'] : y >= 19 ? P.dark : P.body));
-  for (let k = 0; k < 3; k++) {
-    SP_rect(x, o, 4 + 8 * k, 13, 7, 6);
-    SP_rect(x, C.glass, 5 + 8 * k, 14, 5, 4);
-    SP_rect(x, o, 5 + 8 * k, 14, 1, 1);
-    SP_rect(x, o, 9 + 8 * k, 14, 1, 1);
+  const step = seats > 3 ? 7 : 8, fw = step - 1;
+  for (let k = 0; k < seats; k++) {
+    SP_rect(x, o, 4 + step * k, 13, fw, 6);
+    SP_rect(x, C.glass, 5 + step * k, 14, fw - 2, 4);
+    SP_rect(x, o, 5 + step * k, 14, 1, 1);
+    SP_rect(x, o, 3 + step * k + fw - 1, 14, 1, 1);
   }
   x.drawImage(wheel, 3, 21);
-  x.drawImage(wheel, 21, 21);
+  x.drawImage(wheel, 21 + e, 21);
   return c;
+}
+
+// Secret gate, 16 x 20 (drawn 4 art pixels above its cell): a gilded arch with a rune keystone around a dark doorway
+// lit by rune sparks, or shut wooden doors once nobody is left inside.
+function SP_doorRows(shut) {
+  const rows = [];
+  for (let y = 0; y < 20; y++) {
+    let r = '';
+    for (let x = 0; x < 16; x++) {
+      const d = y < 8 ? Math.hypot(x + 0.5 - 8, y + 0.5 - 8) : Math.abs(x + 0.5 - 8);
+      let ch = d <= 5.2 ? 'i' : d <= 7.2 ? 'S' : d <= 8.1 ? 'o' : '.';
+      if (ch === 'S' && (d > 6.4 || y >= 17)) ch = 'L';
+      if (ch === 'i') {
+        if (shut) ch = y === 9 || y === 14 ? 'n' : (x === 8 && y > 1) || (x + 1) % 3 === 0 ? 'W' : 'w';
+        else ch = y >= 15 ? 'k' : 'd';
+      }
+      if (y === 19) ch = 'o';
+      else if (y === 18 && ch !== '.') ch = ch === 'o' ? 'o' : 'D';
+      r += ch;
+    }
+    rows.push(r.split(''));
+  }
+  const set = (x, y, ch) => { rows[y][x] = ch; };
+  set(7, 0, 'g'); set(8, 0, 'g'); set(7, 1, 'g'); set(8, 1, 'g');
+  if (shut) { set(6, 11, 'g'); set(9, 11, 'g'); }
+  else for (const [x, y] of [[5, 6], [10, 9], [6, 13], [11, 15], [4, 16], [9, 16]]) set(x, y, 'r');
+  return rows.map(r => r.join(''));
 }
 
 function SP_ellipse(w, h, ring, fill) {
@@ -400,12 +434,17 @@ function SP_build() {
   const students = SP_students(C, tmp);
   const wheelPal = { o: C.outline, G: C['wheel-glow'], W: C.wheel, Y: C.gold, h: C.gold };
   const wheelS = SP_sprite(SP_WHEEL_S, wheelPal);
-  const coach = [null], small = [null];
+  const coach = [null], small = [null], coach4 = [null], small4 = [null];
   for (let n = 1; n <= 6; n++) {
     const P = { body: C.trims[n], dark: students[n].dark, light: students[n].light, icon: students[n].icon };
     coach.push(SP_coach(C, P));
     small.push(SP_smallCoach(C, P, wheelS));
+    coach4.push(SP_coach(C, P, 4));
+    small4.push(SP_smallCoach(C, P, wheelS, 4));
   }
+  const mystery = SP_smallCoach(C, { body: C.cloak, dark: C['cloak-dark'], light: C['cloak-light'], icon: SP_sprite(SP_QMARK, { q: C['cloak-dark'] }) }, wheelS);
+  const doorPal = { o: C.outline, S: C['gold-dark'], L: C.gold, D: C['stone-dark'], d: C['cloak-dark'], k: C.cloak, r: C.rune, g: C.rune, w: C.wood, W: C['wood-dark'], n: C.iron };
+  const digits = SP_DIGITS.map(d => SP_sprite(d.map(r => r.replace(/#/g, 'o')), { o: C.outline }));
   const doorOpen = SP_canvas(7, 16), dx = doorOpen.getContext('2d');
   SP_rect(dx, C['coach-inside'], 0, 0, 7, 16);
   SP_rect(dx, C.glass, 0, 0, 1, 16);
@@ -414,7 +453,9 @@ function SP_build() {
   const lit = { o: C.outline, y: C.lantern, Y: C.sparkle, W: C.white, I: C.iron };
   const star = c => SP_sprite(SP_STAR, { y: c, W: C.white });
   return {
-    C, students, coach, small, doorOpen,
+    C, students, coach, small, coach4, small4, mystery, doorOpen, digits,
+    door: SP_sprite(SP_doorRows(false), doorPal), doorShut: SP_sprite(SP_doorRows(true), doorPal),
+    doorFrame: SP_sprite(SP_doorRows(false).map(r => r.replace(/[dkr]/g, '.')), doorPal),
     hidden: [SP_cloakSprite(C, C.cloak), SP_cloakSprite(C, C['cloak-2'])],
     wheel: SP_WHEEL.map(r => SP_sprite(r, wheelPal)),
     sparkle: SP_SPARKLE.map(r => SP_sprite(r, { y: C.gold, W: C.sparkle })),
@@ -701,14 +742,32 @@ function SP_trail(ctx, S, x, y, dir, t) {
   }
 }
 
-function SP_drawCoach(ctx, S, x, y, color, seated, open, wf) {
-  ctx.drawImage(S.coach[color], x, y);
+function SP_drawCoach(ctx, S, x, y, color, seated, open, wf, cap = 3) {
+  ctx.drawImage((cap > 3 ? S.coach4 : S.coach)[color], x, y);
   const head = S.students[color].head;
   for (let k = 0; k < seated; k++) ctx.drawImage(head, x + 19 + 9 * k, y + 6);
   if (open) ctx.drawImage(S.doorOpen, x + 9, y + 6);
   ctx.drawImage(S.wheel[wf], x + 1, y + 18);
-  ctx.drawImage(S.wheel[wf], x + 42, y + 18);
+  ctx.drawImage(S.wheel[wf], x + 42 + 9 * (cap - 3), y + 18);
 }
+
+// A gate in its cell: the arch; its plate (how many students are still inside) is drawn over the students.
+function SP_drawGate(ctx, S, X, Y, open, inside, plate = true) {
+  ctx.drawImage(open ? S.door : S.doorShut, X, Y - 4);
+  if (plate) SP_gatePlate(ctx, S, X, Y, open ? inside : 0);
+}
+// The arch drawn again over the doorway student so it stands inside the doorway, then the plate.
+function SP_gatePlate(ctx, S, X, Y, inside, open = true) {
+  if (open) ctx.drawImage(S.doorFrame, X, Y - 4);
+  if (inside <= 0) return;
+  ctx.fillStyle = S.C.outline;
+  ctx.fillRect(X + 10, Y - 7, 7, 9);
+  ctx.fillStyle = S.C.rune;
+  ctx.fillRect(X + 11, Y - 6, 5, 7);
+  ctx.drawImage(S.digits[Math.min(9, inside)], X + 12, Y - 5);
+}
+
+const SP_smallW = cap => (cap > 3 ? SC_SMALL_BIG_W : SC_SMALL_W);
 
 function SP_person(ctx, S, img, X, Y, lit) {
   if (lit) ctx.drawImage(S.ready, X - 6, Y + 3);
@@ -729,16 +788,24 @@ function SP_drawScene(ctx, m, S, L) {
   }
   if (sh.bus) {
     const u = SC_ease((t - m.busSince) / SC_SLIDE);
+    // queued coaches line up after the one at the stop (beside it, or below it in the side layout); with a one-coach
+    // preview the second is a shrouded coach with a question mark
+    const big = !g.side && sh.bus.cap > 3 ? SC_BIG_W - SC_BUS_W : 0;
+    const q0 = sh.queue[0], q1 = sh.queue[1];
+    const slotX = [g.small[0][0] + big, 0, 0];
+    slotX[1] = g.side ? Math.max(g.small[1][0], slotX[0] + (q0 ? SP_smallW(q0.cap) : SC_SMALL_W) + 3) : slotX[0] + (q0 ? SP_smallW(q0.cap) : SC_SMALL_W) + 3;
+    slotX[2] = g.side ? g.small[2][0] : slotX[1] + (q1 ? SP_smallW(q1.cap) : SC_SMALL_W) + 3;
     for (let j = 1; j >= 0; j--) {
       if (j >= sh.queue.length) continue;
-      const a = g.small[j + 1], b = g.small[j];
-      ctx.drawImage(S.small[sh.queue[j]], ox + Math.round(a[0] + (b[0] - a[0]) * u), oy + Math.round(a[1] + (b[1] - a[1]) * u) + (((tick >> 1) + j) & 1));
+      const a = g.small[j + 1], b = g.small[j], xa = slotX[j + 1], xb = slotX[j];
+      const img = j >= sh.preview ? S.mystery : (sh.queue[j].cap > 3 ? S.small4 : S.small)[sh.queue[j].color];
+      ctx.drawImage(img, ox + Math.round(xa + (xb - xa) * u), oy + Math.round(a[1] + (b[1] - a[1]) * u) + (((tick >> 1) + j) & 1));
     }
     const from = g.side ? -ox - SC_BUS_W - 4 : L.bgW - ox;
     const bx = Math.round(from + (g.busX - from) * u), still = u >= 1;
     const by = oy + g.busY + (still ? (tick >> 1) & 1 : 0);
     if (!still) SP_trail(ctx, S, ox + bx, by, g.side ? -1 : 1, t);
-    SP_drawCoach(ctx, S, ox + bx, by, sh.bus.color, sh.bus.seated, still && doorOpen, still ? 0 : (bx >> 2) & 1);
+    SP_drawCoach(ctx, S, ox + bx, by, sh.bus.color, sh.bus.seated, still && doorOpen, still ? 0 : (bx >> 2) & 1, sh.bus.cap);
   }
   for (let n = 0; n < m.outgoing.length; n++) {
     const o = m.outgoing[n];
@@ -746,25 +813,40 @@ function SP_drawScene(ctx, m, S, L) {
     const d = Math.round((t - o.t0) ** 2 * 150);
     const bx = ox + g.busX - (g.side ? 0 : d), by = oy + g.busY - (g.side ? d : 0);
     SP_trail(ctx, S, bx, by, g.side ? 2 : 1, t);
-    SP_drawCoach(ctx, S, bx, by, o.color, 3, false, (d >> 2) & 1);
+    SP_drawCoach(ctx, S, bx, by, o.color, o.cap, false, (d >> 2) & 1, o.cap);
   }
   // students waiting on the rune circles
   for (let k = 0; k < sh.waiting.length; k++) {
     const P = S.students[sh.waiting[k]], [px, py] = g.pad(k, sh.slots);
     SP_person(ctx, S, P.idle[((tick >> 1) + k) & 1], ox + Math.round(px), oy + py, false);
   }
-  // the courtyard, back row first
+  // gates, then the courtyard, back row first; a student stepping out of a gate rises from the doorway
+  for (let k = 0; k < s.gates.length; k++) {
+    const gi = s.gates[k].idx;
+    SP_drawGate(ctx, S, ox + g.lotLeft + (gi % g.w) * 16, oy + g.lotTop + Math.floor(gi / g.w) * 16, s.cells[gi] !== StopRules.SHUT, s.gates[k].queue.length, false);
+  }
   for (let i = 0; i < s.cells.length; i++) {
     const v = s.cells[i];
     if (v < 1 || v > 6) continue;
     let X = ox + g.lotLeft + (i % g.w) * 16 + 8;
-    const Y = oy + g.lotTop + Math.floor(i / g.w) * 16 + 8;
+    let Y = oy + g.lotTop + Math.floor(i / g.w) * 16 + 8;
+    const step = m.steps.get(i);
+    if (step !== undefined && t - step < SC_STEP) {
+      const u = (t - step) / SC_STEP;
+      if (u < 0.3) continue;
+      Y -= Math.round((1 - SC_ease((u - 0.3) / 0.7)) * 5);
+      ctx.drawImage(S.sparkle[Math.min(2, Math.floor(u * 3))], X - 4, Y - 14);
+    }
     if (i === m.shake && t - m.shakeAt < SC_SHAKE) X += Math.round(Math.sin((t - m.shakeAt) * 55) * 1.6);
     if (s.hidden[i]) { SP_person(ctx, S, S.hidden[SP_hash(i, 3) & 1], X, Y, false); continue; }
     const lit = m.tapSet[i] === 1;
     const f = lit ? (tick + i) & 1 : 0;
     SP_person(ctx, S, S.students[v].idle[f], X, Y - (lit && f === 0 ? 1 : 0), lit);
     if (lit) ctx.drawImage(S.marker[((tick >> 1) + i) & 1], X + 4, Y - 10);
+  }
+  for (let k = 0; k < s.gates.length; k++) {
+    const gi = s.gates[k].idx;
+    SP_gatePlate(ctx, S, ox + g.lotLeft + (gi % g.w) * 16, oy + g.lotTop + Math.floor(gi / g.w) * 16, s.gates[k].queue.length, s.cells[gi] !== StopRules.SHUT);
   }
   // walkers face the way they go
   for (let n = 0; n < m.walkers.length; n++) {
@@ -885,7 +967,7 @@ function StopPixel({ modelRef, width, height, apiRef, side = false }) {
           l = Math.min(l, px - 7); rt = Math.max(rt, px + 7); tp = Math.min(tp, py - 16); bt = Math.max(bt, py + 8);
         }
         return {
-          bus: box(g.busX, g.busY, Math.max(g.busX + SC_BUS_W, g.small[1][0] + SC_SMALL_W), Math.max(g.busY + SC_BUS_H, g.small[1][1] + SC_SMALL_H)),
+          bus: box(g.busX, g.busY, Math.max(g.busX + SC_BIG_W, g.small[1][0] + (g.side ? SC_SMALL_BIG_W : SC_SMALL_W + 9)), Math.max(g.busY + SC_BUS_H, g.small[1][1] + SC_SMALL_H)),
           slots: box(l, tp, rt, bt),
           lot: box(g.lotLeft, g.lotTop, g.lotLeft + g.w * 16, g.lotTop + g.h * 16),
         };
@@ -914,10 +996,12 @@ function StopPreview({ level, size = 132 }) {
     const art = SP_canvas(aw, ah), x = art.getContext('2d');
     SP_lawn(x, S.C, 0, 0, aw, ah);
     SP_lot(x, S, lv.w, lv.h, lv.cells, 3, 7);
+    lv.gates.forEach(gt => SP_drawGate(x, S, 3 + (gt.idx % lv.w) * 16, 7 + Math.floor(gt.idx / lv.w) * 16, true, gt.queue.length, false));
     lv.cells.forEach((v, i) => {
       if (!StopRules.isPassenger(v)) return;
       SP_person(x, S, lv.hidden[i] ? S.hidden[SP_hash(i, 3) & 1] : S.students[v].idle[0], 3 + (i % lv.w) * 16 + 8, 7 + Math.floor(i / lv.w) * 16 + 8, false);
     });
+    lv.gates.forEach(gt => SP_gatePlate(x, S, 3 + (gt.idx % lv.w) * 16, 7 + Math.floor(gt.idx / lv.w) * 16, gt.queue.length));
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(art, 0, 0, aw * k, ah * k);
@@ -926,5 +1010,5 @@ function StopPreview({ level, size = 132 }) {
 }
 
 Object.assign(window, {
-  StopPixel, StopPreview, SP_sprites, SP_drawScene, SP_layout, SP_background, SP_lot, SP_person, SP_drawCoach, SP_canvas, SP_GEAR, SP_FRONT,
+  StopPixel, StopPreview, SP_sprites, SP_drawScene, SP_layout, SP_background, SP_lot, SP_person, SP_drawCoach, SP_drawGate, SP_gatePlate, SP_canvas, SP_GEAR, SP_FRONT,
 });
